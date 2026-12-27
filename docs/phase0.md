@@ -16,10 +16,18 @@
 | Claude Code | 公式のインストーラー。ホームフォルダーに入る | エージェント |
 | Claudeのトークン | 下の手順 | 開発者。ブラウザーでのログインが必要なため |
 
-トークンは、WSL2の端末で次のように置きます。チャットやIssueには貼りません。
+トークンは、次のように置きます。チャットやIssueには貼りません。
+
+まず、PowerShellでUbuntuを開きます。`wsl`だけだと、Docker DesktopのあるPCでは、別の環境が開くことがあります。
+
+```powershell
+wsl -d Ubuntu-24.04
+```
+
+開いた端末で実行します。`claude`を場所から書くのは、端末の開き方によっては`~/.local/bin`が`PATH`に入らず、見つからないためです。
 
 ```sh
-claude setup-token
+~/.local/bin/claude setup-token
 mkdir -p -m 700 ~/.config/agent-dispatcher
 (umask 077; read -rsp "token: " t; printf '%s' "$t" > ~/.config/agent-dispatcher/claude-token)
 ```
@@ -30,7 +38,7 @@ mkdir -p -m 700 ~/.config/agent-dispatcher
 
 | 番号 | 確かめること | 合格の条件 | 決まること | 結果 |
 |---|---|---|---|---|
-| 1 | 隔離が、書き込み、読み取り、通信、Windowsのプログラムを止める | F06-1とF06-2の内容が、シェルのコマンドで成り立つ | [D-005](decisions.md) | 合格。書き込み、読み取り、通信、Windowsのプログラム、systemd、Dockerを止めた。`srt`の設定に条件がある([D-012](decisions.md)) |
+| 1 | 隔離が、書き込み、読み取り、通信、Windowsのプログラムを止める | F06-1とF06-2の内容が、シェルのコマンドで成り立つ | [D-005](decisions.md) | 合格。書き込み、読み取り、通信、Windowsのプログラム、systemdを止めた。Dockerは止まっていたので、動いているときは未確認([下](#項目1の結果))。`srt`の設定に条件がある([D-012](decisions.md)) |
 | 2 | 隔離の中で、Zephyrのビルド、`native_sim`、QEMUが動く | Zephyrを使うテストが、省略なしで通る | F05の未決事項(`~/zephyrproject`への書き込み) | 合格。31ファイル、389件のテストが通り、Zephyrを使うテストの省略はない。`~/zephyrproject`は読むだけでよい([下](#項目2と3の結果)) |
 | 3 | 2を、`systemd-run`の時間とメモリの上限の中で動かす | テストが通り、上限を超えた場合は、子のプロセスも含めて止まる | Workerのメモリの上限(REQ-049) | 合格。最大3.5 GBで通った。上限を超えると、切り離した子のプロセスまで終わる([下](#項目2と3の結果)) |
 | 4 | 隔離の中で`claude -p`が動き、対象リポジトリのスキルを読み込む | 起動時の情報に、スキルが載る | Claude Codeの最低の版 | 未実施 |
@@ -58,7 +66,7 @@ mkdir -p -m 700 ~/.config/agent-dispatcher
 }
 ```
 
-同じ操作を隔離の外でも行い、外では成功することを確かめたうえで、中で止まることを見ました。Dockerはこのパソコンにないので、ソケットが見えないことだけを確かめています。
+同じ操作を隔離の外でも行い、外では成功することを確かめたうえで、中で止まることを見ました。Docker Desktopは入っていますが、止まっていたので、Dockerは外でも使えない状態でした。動いているときにも止められるかは、まだ確かめていません。
 
 ## 項目2と3の結果
 
