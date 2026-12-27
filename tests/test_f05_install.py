@@ -1,10 +1,16 @@
-"""F05-4, F05-5 and the installation: another repository, the real build environment, and a copy apart from the sources."""
+"""F05-1, F05-2, F05-4, F05-5 and the installation.
+
+Windows 11 is checked by hand: all tests in WSL2 (F05-1), and VS Code and the terminals closed for 10 minutes (F05-2).
+"""
 
 import json
 import os
+import pty
 import re
 import shutil
+import signal
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -47,6 +53,35 @@ class InstallTest(CommandTest):
             blocks.append(re.findall(r"```(?:sh|toml|powershell)\n.*?```", text, re.DOTALL))
         self.assertEqual(blocks[0], blocks[1])
         self.assertGreater(len(blocks[0]), 8)
+
+
+    def test_f05_1_ci_runs_every_test_on_ubuntu_24_04(self):
+        text = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"runs-on: (.*)", text), ["ubuntu-24.04"])
+        self.assertRegex(text, r'run: python3 scripts/run_tests\.py\n +env:\n +REQUIRE_SANDBOX: "1"')  # no names, and no skipping
+
+
+class TerminalTest(SandboxTest):
+    def test_f05_2_a_worker_outlives_the_terminal(self):
+        self.behaviour({1: {"wait": True}})
+        self.github.add(1)
+        terminal, inside = pty.openpty()
+        dispatcher = subprocess.Popen(
+            ["setsid", "--ctty", sys.executable, "-m", "agent_dispatcher", "run"], cwd=ROOT, stdin=inside, stdout=inside, stderr=inside
+        )
+        self.addCleanup(dispatcher.wait)
+        self.addCleanup(dispatcher.kill)
+        os.close(inside)
+        self.wait_for(lambda: self.calls(1) == 1)
+        os.close(terminal)  # what closing the window does
+        self.assertEqual(dispatcher.wait(20), -signal.SIGHUP)
+        self.assertTrue(self.is_active(1))
+        before = len(self.command("logs", "1")[1])
+        self.let_end(1)
+        self.wait_for(lambda: not self.is_active(1))
+        self.assertGreater(len(self.command("logs", "1")[1]), before)
+        self.until(1, "レビュー待ち")
+        self.assertEqual((self.calls(1), len(self.github.pulls)), (1, 1))
 
 
 class OtherRepositoryTest(SandboxTest):

@@ -6,9 +6,11 @@
 
 ## 現在地
 
-Phase 0(実現性の確認)とPhase 2(最小構成)が終わり、Phase 3(自律的な連続開発)の実装も終わりました。許可したIssueを選び、隔離した中で実行し、検証してPRを作り、異常から復旧するところまで動きます。常駐の[手順書](ja/install.md)もあります。
+Phase 0(実現性の確認)、Phase 2(最小構成)、Phase 3(自律的な連続開発)が終わりました。許可したIssueを選び、隔離した中で実行し、検証してPRを作り、異常から復旧するところまで動きます。常駐の[手順書](ja/install.md)もあります。
 
-2026-12-27に、本物のGitHubとClaude Codeで[検証シナリオ](#検証シナリオと受け入れ条件)を動かし、期待したとおりの結果になりました。Phase 3で残っているのは、VS Codeを閉じて10分待つ確認(F05-2)だけです。
+2026-12-27に、本物のGitHubとClaude Codeで[検証シナリオ](#検証シナリオと受け入れ条件)を動かし、期待したとおりの結果になりました。VS Codeとすべての端末を閉じても動き続けること([F05-2](features/F05-operation.md#受け入れ条件))も確かめました。
+
+開発PCでは、`agent-dispatcher-test`を見張るサービス`agent-dispatcher@test`と、WSL2を開いたままにするWindowsのタスクが動いています。
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
@@ -16,13 +18,12 @@ Phase 0(実現性の確認)とPhase 2(最小構成)が終わり、Phase 3(自律
 | [F02](features/F02-worker.md) | Workerの実行 | 完了 |
 | [F03](features/F03-results.md) | 検証とPull Request | 完了 |
 | [F04](features/F04-state.md) | 状態と異常時の動作 | 完了 |
-| [F05](features/F05-operation.md) | 設定、CLI、常駐 | 作業中 |
+| [F05](features/F05-operation.md) | 設定、CLI、常駐 | 完了 |
 | [F06](features/F06-security.md) | 隔離、秘密、利用量 | 完了 |
 
 ## 次の一手
 
-1. サービスを登録し([手順書の4](ja/install.md#4-動かし続ける))、VS Codeを閉じてF05-2を確かめる。
-2. Phase 4として、runtime-inspector-for-zephyrに同じ準備をし、まず`check`と`plan`だけを試す。
+1. Phase 4として、runtime-inspector-for-zephyrに同じ準備をし、まず`check`と`plan`だけを試す。
 
 ## 開発計画
 
@@ -79,7 +80,7 @@ WSL2のUbuntu 24.04で使います。pstackだけは、Claude Codeを使うPCに
 | GitHubのトークン | 本物のリポジトリで使うとき。`plan`だけなら読み取り、`run`には書き込みの権限 | [手順書の2](ja/install.md#2-トークンを置く) | 開発者。GitHubの画面で作るため |
 | pstackのプラグイン | いつでも。なくても作業はできる | [harness.md](ja/harness.md#導入) | 開発者 |
 
-今の開発PCには、すべてあります(2026-12-27)。GitHubのトークンは、`agent-dispatcher-test`のために作ったものです。Claudeのトークンの期限は、発行から1年です。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は無効で、Windowsの`.wslconfig`はありません。
+今の開発PCには、すべてあります(2026-12-27)。GitHubのトークンは、`agent-dispatcher-test`のために作ったものです。Claudeのトークンの期限は、発行から1年です。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は有効で、Windowsの`.wslconfig`はありません。
 
 ## 未解決事項
 
