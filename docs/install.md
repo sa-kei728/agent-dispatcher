@@ -56,6 +56,8 @@ mkdir -p ~/.config/agent-dispatcher
 
 Never paste a token into a chat or an issue.
 
+**More than one target repository:** make a GitHub token for each one, and store it in a file of its own, such as `github-token-<name>`. Name that file in the configuration of step 3, above `[limits]`: `github_token_file = "~/.config/agent-dispatcher/github-token-<name>"`.
+
 ## 3. Write the configuration
 
 Create `~/.config/agent-dispatcher/<name>.toml`. Only the first two lines are required:

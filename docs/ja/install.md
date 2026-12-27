@@ -56,6 +56,8 @@ mkdir -p ~/.config/agent-dispatcher
 
 トークンは、チャットやIssueに貼らないでください。
 
+**対象リポジトリが2つ以上のとき:** GitHubのトークンをリポジトリごとに作り、`github-token-<名前>`のような別のファイルに置きます。手順3の設定で、`[limits]`より上に`github_token_file = "~/.config/agent-dispatcher/github-token-<名前>"`と書きます。
+
 ## 3. 設定を書く
 
 `~/.config/agent-dispatcher/<名前>.toml`を作ります。必ず要るのは、最初の2行だけです。
