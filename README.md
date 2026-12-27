@@ -33,6 +33,7 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 ## Documentation
 
 - [Install and run](docs/install.md)
+- [Rules of development and maintenance](docs/rules.md), [reporting a vulnerability](SECURITY.md)
 - [Development tools](docs/tools.md)
 - [Agent harness](docs/harness.md)
 - In Japanese only: [status](docs/STATUS.md), [requirements](docs/requirements.md), [architecture](docs/architecture.md), [decisions](docs/decisions.md)

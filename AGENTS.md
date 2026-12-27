@@ -10,6 +10,7 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 
 - Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`.
 - On the first request of a session, run the check under [Commands](#commands). If something is missing, say so at the top of your first reply, with the command that installs it from the table in `docs/STATUS.md` (`開発PCの準備`), and say who has to run it. Then go on with the work that does not need it. If nothing is missing, do not mention it.
+- Start, and before each new task: look for new rules in the template, and take them in as `docs/rules.md` says under "Rules from the template". Tell the user what you took in and what you left out. Also look for an open issue `定期点検` (monthly inspection), and tell the user when there is one.
 - End: update `docs/STATUS.md`. Keep `次の一手` a numbered list, with the next step first.
 
 ## How far to go without asking
@@ -35,9 +36,12 @@ Run the first two on Linux or WSL2, in the repository.
 - Before you add or change a requirement, and when you review the requirements, follow `.claude/skills/refine-requirements/SKILL.md`. Keep the nine indicators in `docs/requirements.md` up to date.
 - Record each bug, feature, and piece of work that you leave for later as a GitHub issue with the type `Bug`, `Feature`, or `Task`, as `.claude/skills/track-work/SKILL.md` says.
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
+- When all open work waits for something outside the project, such as an answer, do not only report the wait. Review the requirements and propose what to do next, as step 7 of `.claude/skills/refine-requirements/SKILL.md` says.
 - Use the sections of `.github/pull_request_template.md` for every pull request.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
 - Never commit secrets, credentials, or personal data.
+- `docs/rules.md` lists every rule, and holds the ones for versions, releases, updates, and the settings on GitHub. Read it before you do such work. When a rule or a setting changes, update it in the same change.
+- Never move or delete a tag of a release. If something fails after the tag, fix it and use the next version.
 - When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`, in words that fit every project. If a rule makes sense only here, say so instead.
 
 ## Documentation

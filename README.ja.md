@@ -33,6 +33,7 @@ python3 scripts/check_docs.py   # 文書のリンクと整合性を確かめる
 ## ドキュメント
 
 - [インストールと常駐](docs/ja/install.md)
+- [開発と保守のルール](docs/ja/rules.md)、[脆弱性の報告](SECURITY.md)
 - [開発ツール](docs/ja/tools.md)
 - [エージェントハーネス](docs/ja/harness.md)
 - [状況](docs/STATUS.md)、[要求](docs/requirements.md)、[全体仕様](docs/architecture.md)、[決定記録](docs/decisions.md)
