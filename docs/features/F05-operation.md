@@ -69,6 +69,8 @@ Claude Codeに必要な通信先は、書かなくても許可します。
 
 ### 常駐
 
+WSL2ではない実機のUbuntu 24.04は、既定の設定(AppArmor)で`bwrap`を止めます。CIでは`kernel.apparmor_restrict_unprivileged_userns`を0にして動かしました。実機でどう許すかは、手順を書くときに決めます。
+
 `docs/`に、Ubuntuでの手順と、Windows 11での手順(WSL2を動かし続けるタスクの登録を含む)を書きます。登録は開発者が行います。
 
 ## 受け入れ条件
