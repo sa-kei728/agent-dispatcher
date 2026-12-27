@@ -181,7 +181,7 @@ def is_running(config):
     if not config.state_dir.exists():
         return False
     with Lock(config.state_dir) as lock:
-        return not lock.take()
+        return not lock.is_free()
 
 
 def stop_command(config, args):

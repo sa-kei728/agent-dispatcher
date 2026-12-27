@@ -3,12 +3,14 @@
 import re
 import sqlite3
 import tempfile
+import threading
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
 
 import helpers  # noqa: F401  # finds the package
 
+from agent_dispatcher.loop import Lock
 from agent_dispatcher.store import MOVES, State, Store, StoreError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,6 +63,36 @@ class StoreTest(unittest.TestCase):
 
     def test_only_the_owner_can_enter_the_folder(self):
         self.assertEqual(self.path.parent.stat().st_mode & 0o777, 0o700)
+
+
+class LockTest(unittest.TestCase):
+    """F04-9: what only looks whether a Dispatcher runs must not look like one."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def lock(self):
+        lock = Lock(self.folder)
+        self.addCleanup(lock.file.close)
+        return lock
+
+    def test_f04_9_a_look_does_not_stop_a_dispatcher_that_starts(self):
+        look = self.lock()
+        self.assertTrue(look.is_free())
+        threading.Timer(0.3, look.file.close).start()
+        self.assertTrue(self.lock().take())
+
+    def test_f04_9_two_looks_at_once(self):
+        first, second = self.lock(), self.lock()
+        self.assertTrue(first.is_free())
+        self.assertTrue(second.is_free())
+
+    def test_f04_9_a_dispatcher_that_runs(self):
+        self.assertTrue(self.lock().take())
+        self.assertFalse(self.lock().is_free())
+        self.assertFalse(self.lock().take())
 
 
 if __name__ == "__main__":
