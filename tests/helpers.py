@@ -133,7 +133,8 @@ class SandboxTest(CommandTest):
     def wait_for(self, condition, seconds=40):
         deadline = time.monotonic() + seconds
         while not condition():
-            self.assertLess(time.monotonic(), deadline, "waited too long")
+            if time.monotonic() > deadline:
+                self.fail(f"waited too long: {self.tasks()}")
             time.sleep(0.1)
 
     def once(self):
