@@ -14,7 +14,18 @@ Agents read [AGENTS.md](../AGENTS.md) every time, so a rule that they must follo
 | Write requirements that can be judged, with a reason, and count the nine indicators | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) |
 | When all open work waits for something outside the project, review the requirements and propose what to do next | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) |
 | Record bugs, features, and later work as issues with a type | [`track-work`](../.claude/skills/track-work/SKILL.md) |
+| Leave issues with the label `agent:ready`, and their pull requests, to the Agent Dispatcher | [Issues of the Agent Dispatcher](#issues-of-the-agent-dispatcher) |
 | Set a feature to `完了` only when tests name every acceptance condition and have passed | [AGENTS.md](../AGENTS.md) |
+
+### Issues of the Agent Dispatcher
+
+The Agent Dispatcher is a program that starts an agent for each issue that the user approved with the label `agent:ready`. When another session works on the same issue, the work is done twice, and one of the two results is thrown away. This repository does not use the label yet. Follow the rules when you work in a target repository, and here once it is used.
+
+- Look at the labels before you start on an issue. Leave it alone when it has the label, also while its pull request waits for a review. The branch of that pull request is `agent/issue-<number>`.
+- You may comment and review, and merge when the user agreed. Do not commit to the branch, and do not open a second pull request for the issue.
+- When the pull request needs a correction, write it as a review comment, and ask the user whether to approve the rework. The Dispatcher starts it when the label is taken off and put on again.
+- Take the issue over only when the user asks for it. Remove the label first, so that the Dispatcher stops.
+- The agent that the Dispatcher started for an issue works on that issue as usual.
 
 ## 2. Pull requests
 
@@ -92,10 +103,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `62065c8`
+Taken in up to this commit of the template: `328485a`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/62065c8...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/328485a...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.

@@ -14,7 +14,18 @@
 | 要求は、理由を付け、合否を決められる形で書く。9つの指標を数える | [`refine-requirements`](../../.claude/skills/refine-requirements/SKILL.md) |
 | 残りの作業がすべて外の都合を待つときは、要求を見直し、次にできることを提案する | [`refine-requirements`](../../.claude/skills/refine-requirements/SKILL.md) |
 | 不具合、機能、後でやることは、型を付けたissueに記録する | [`track-work`](../../.claude/skills/track-work/SKILL.md) |
+| `agent:ready` の付いたissueとそのプルリクエストは、Agent Dispatcherに任せる | [Agent Dispatcherのissue](#agent-dispatcherのissue) |
 | 機能を`完了`にするのは、すべての受け入れ条件がテストに書かれ、通ったときだけ | [AGENTS.md](../../AGENTS.md) |
+
+### Agent Dispatcherのissue
+
+Agent Dispatcherは、利用者がラベル `agent:ready` で許可したissueごとに、エージェントを起動するプログラムです。ほかのセッションが同じissueに手を付けると、二重の作業になり、片方の結果が無駄になります。このリポジトリは、まだこのラベルを使っていません。対象リポジトリで作業するときと、ここで使い始めたときに従います。
+
+- issueに手を付ける前に、ラベルを見ます。このラベルがあれば、プルリクエストがレビューを待っている間も手を付けません。そのプルリクエストのブランチは `agent/issue-<番号>` です。
+- コメントとレビューはしてかまいません。利用者が了承したマージもできます。そのブランチへのコミットと、同じissueの2つ目のプルリクエストは作りません。
+- プルリクエストに直すところがあれば、レビューのコメントに書き、手直しを許可するかを利用者に聞きます。ラベルを外して付け直すと、Dispatcherが手直しを始めます。
+- issueを引き取るのは、利用者に頼まれたときだけです。先にラベルを外し、Dispatcherを止めます。
+- Dispatcherがそのissueのために起動したエージェントは、いつもどおり作業します。
 
 ## 2. プルリクエスト
 
@@ -92,10 +103,10 @@ gh workflow run inspection.yml
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。エージェントは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `62065c8`
+取り込みが済んでいるテンプレートのコミット: `328485a`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/62065c8...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/328485a...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの `main` にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。
