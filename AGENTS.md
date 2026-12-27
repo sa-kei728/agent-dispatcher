@@ -4,16 +4,28 @@
 
 ## Project
 
-<!-- One or two sentences: what this project is, and the main technologies. -->
+Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code on each one in isolation, checks the result, and opens a pull request. It is planned in Python 3.12 for Ubuntu 24.04 and WSL2. There is no code yet.
+
+## Start and end of work
+
+- Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`.
+- On the first request of a session, run the check under [Commands](#commands). If something is missing, say so at the top of your first reply, with the command that installs it from the table in `docs/STATUS.md` (`開発PCの準備`), and say who has to run it. Then go on with the work that does not need it. If nothing is missing, do not mention it.
+- End: update `docs/STATUS.md`. Keep `次の一手` a numbered list, with the next step first.
+
+## How far to go without asking
+
+- When the user asks to go on with `次の一手` or a phase, work in pstack's `poteto-mode`. Start it as `.claude/skills/pstack-auto/SKILL.md` says, but do not suggest it and wait: this rule means that the user already said not to ask. Do not use it for a small fix or a question.
+- These rules take precedence over `poteto-mode` and its playbooks:
+  - Never merge a pull request or turn on auto-merge. The user merges.
+  - Stop and ask before you change what a requirement or an accepted decision means, install something, spend money, or write to another repository. When only a part waits for the user, go on with the rest.
+- End each reply with the one next step, written as a short request that the user could send as it is, such as "Phase 0の項目4を進めて". Claude Code offers it as a suggestion, and the user accepts it with Tab. If you need a decision, ask only for that instead.
 
 ## Commands
 
-<!-- Fill in the exact commands. Remove the ones that do not apply. -->
+<!-- Add the commands to test and lint with the first code. -->
 
-- Setup:
-- Build:
-- Test:
-- Lint and format:
+- Check the setup (from Windows): `wsl -d Ubuntu-24.04 -- bash -lc "exec 2>&1; command -v bwrap socat rg node srt claude; grep -l ^sk-ant-oat ~/.config/agent-dispatcher/claude-token"`. It prints seven paths. The last one is missing when the file holds something other than a token, such as the login code from the browser. Never print what is in the token file.
+- Check the plugin: `claude plugin list` shows `pstack@pstack-jp` as enabled.
 
 ## Working rules
 
@@ -26,8 +38,8 @@
 
 ## Documentation
 
-- English is the source of truth: `README.md` and `docs/*.md`.
-- Japanese translations are `README.ja.md` and `docs/ja/*.md`, with the same file names as the English documents.
-- When you change a document, update its translation in the same change.
+- `docs/STATUS.md`, `docs/requirements.md`, `docs/requirements-review.md`, `docs/phase0.md`, `docs/architecture.md`, `docs/decisions.md`, and `docs/features/` are in Japanese only.
+- For `README.md` and all other files in `docs/`, English is the source of truth. Japanese translations are `README.ja.md` and `docs/ja/*.md`, with the same file names as the English documents.
+- When you change a document that has a translation, update the translation in the same change.
 - For Japanese readers, start from `README.ja.md` and `docs/ja/`.
 - This file is English only.

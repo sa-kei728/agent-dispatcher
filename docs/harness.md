@@ -48,6 +48,7 @@ Describe the task as usual, in any language. The project skill [`pstack-auto`](.
 
 - Answer "yes" to start the skill, or "no" to have the work done without it.
 - If you say not to ask, or that you are about to leave, Claude starts the skill without waiting. For example: "Finish this by morning. I am going to bed."
+- In this repository, a request to go on with `次の一手` (the next steps) or a phase starts `poteto-mode` without waiting, as [`AGENTS.md`](../AGENTS.md) says.
 - Small edits and simple lookups, such as reading one setting, do not use pstack.
 - This is an instruction to the model, not a fixed rule, so Claude can miss a case or pick another skill. You can always name the skill yourself, for example "use `interrogate`".
 - To change what is automatic and what is suggested, move rows between the two tables in `.claude/skills/pstack-auto/SKILL.md`.
