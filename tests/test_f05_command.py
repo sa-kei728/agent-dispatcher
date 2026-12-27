@@ -11,7 +11,7 @@ from pathlib import Path
 
 from helpers import CONFIG, CommandTest, SandboxTest
 
-from agent_dispatcher.store import State, Store
+from agent_dispatcher.store import Kind, State
 
 
 class ConfigTest(CommandTest):
@@ -77,11 +77,6 @@ class PlanCommandTest(CommandTest):
         return {str(path): hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
                 for path in self.home.rglob("*")}  # fmt: skip
 
-    def store(self):
-        store = Store(self.state / "state.db")
-        self.addCleanup(store.close)
-        return store
-
     def test_f05_7_shows_the_order_and_the_reasons_and_changes_nothing(self):
         for number in (1, 2, 3):
             self.github.add(number)
@@ -96,7 +91,7 @@ class PlanCommandTest(CommandTest):
             "始めないタスク\n  #4 だれかの依頼\n      許可者ではない人がagent:readyを付けた\n",
         )
         self.assertEqual(self.files(), before)
-        self.store().start(1, datetime.now(UTC), datetime.now(UTC))
+        self.store().start(1, "題名1", datetime.now(UTC), datetime.now(UTC))
         before = self.files()
         self.assertEqual(self.plan(), ([2], {1: "実行中", 4: "許可者ではない人がagent:readyを付けた"}))
         self.assertEqual(self.files(), before)
@@ -125,8 +120,8 @@ class PlanCommandTest(CommandTest):
         store = self.store()
         issue = self.github.add(1)
         approved = datetime.fromisoformat(issue["labeled"][0]["createdAt"])
-        run = store.start(1, approved, datetime.now(UTC) - timedelta(hours=25))
-        store.finish(run, State.FAILED, "時間切れ", datetime.now(UTC), {})
+        run = store.start(1, "題名1", approved, datetime.now(UTC) - timedelta(hours=25))
+        store.finish(run, datetime.now(UTC), {}, State.FAILED, Kind.TIME)
         self.assertEqual(self.plan(), ([], {1: "失敗: 時間切れ"}))
         self.github.unlabel(1)
         self.github.label(1)
@@ -162,10 +157,12 @@ class WithoutTerminalTest(SandboxTest):
         code, out = self.finish(self.start("run"))  # F04-9: a second one
         self.assertEqual(code, 1)
         self.assertIn("もう動いています", out)
+        self.github.add(2)
         self.assertEqual(self.finish(self.start("stop"))[0], 0)
-        code, out = self.finish(run)  # waits for the Worker
+        code, out = self.finish(run)  # waits for the Worker, and starts nothing new
+        self.assertNotIn(2, self.tasks())
         self.assertEqual(code, 0, out)
-        self.assertEqual(self.tasks()[1]["state"], "検証中")
+        self.assertEqual(self.tasks()[1]["state"], "レビュー待ち")
         self.assertEqual(self.finish(self.start("cancel", "9"))[0], 1)
         self.assertEqual(self.finish(self.start("--config", "none", "check"))[0], 2)
         self.assertEqual(self.finish(self.start("unknown"))[0], 2)
@@ -192,7 +189,7 @@ class WithoutTerminalTest(SandboxTest):
     def test_f04_8_github_does_not_answer(self):
         self.github.add(1)
         self.github.change_answer = lambda answer: b"<html>"
-        self.assertIn("新しいタスクを始めません", self.once())
+        self.assertIn("GitHubの確認を途中でやめました", self.once())
         self.assertEqual(self.tasks(), {})
 
 

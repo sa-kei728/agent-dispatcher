@@ -67,9 +67,11 @@ Python 3.12の標準ライブラリーだけで作ります。
 | `tasks.py` | どのタスクを始めるか、始めない理由は何か | なし(入力から決まる関数だけ) |
 | `store.py` | 状態の保存と、許された状態の移り変わり | SQLite |
 | `github.py` | Issue、PR、コメントの読み書き | GitHubのGraphQL API([D-014](decisions.md)) |
-| `workspace.py` | 作業領域の作成、変更の取り出し、push、削除 | `git` |
+| `workspace.py` | 作業領域の作成と削除、コミットの取り出し、push | `git` |
 | `worker.py` | 隔離したWorkerと検証コマンドの起動、停止、結果の解釈 | `systemd-run`、`srt`、`claude` |
 | `probe.py` | 隔離の中で動き、禁止された操作を試して結果を返す。`worker.py`が渡す | なし |
+| `record.py` | Workerと検証コマンドの出力を、秘密を伏せてログに書く。隔離の外で、ユニットの主プログラムとして動く | トークンのファイル |
+| `redact.py` | 秘密らしい文字列を見つけ、伏せる | なし |
 | `end.sh` | Workerの終わり方を、systemdがログのフォルダーに書くための命令 | なし |
 | `publish.py` | 検証、秘密の検査、PRの作成 | 上の3つを使う |
 
@@ -106,6 +108,7 @@ stateDiagram-v2
   state "完了" as done
   [*] --> running: 許可、依存、上限を満たす
   [*] --> decision: 受け入れ条件がない
+  [*] --> unknown: 記録がないのにブランチかPRがある
   running --> verifying: 変更を報告
   running --> decision: 判断が必要と報告
   running --> limited: 利用制限
@@ -114,18 +117,31 @@ stateDiagram-v2
   running --> stopped: 停止の操作、許可の取り消し
   running --> unknown: 結果がないまま消えた
   verifying --> publishing: 失敗なし
-  verifying --> failed: 検証の失敗
+  verifying --> failed: 検証の失敗、変更の不備
   verifying --> decision: 秘密らしい文字列を検出
+  verifying --> stopped: 停止の操作、許可の取り消し
+  publishing --> publishing: 一時的な障害(上限まで)
   publishing --> review: PRを作成
-  publishing --> failed: 再試行の上限
+  publishing --> failed: 再試行の上限、拒まれた
   limited --> running: 解除時刻を過ぎた
+  limited --> stopped: 停止の操作、許可の取り消し
   review --> done: マージ
   review --> stopped: マージせずに閉じた
   review --> running: 許可し直し
   decision --> running: 許可し直し
+  decision --> decision: 許可し直しても、受け入れ条件がない
+  decision --> done: 前のPRをマージ
+  decision --> stopped: 前のPRを閉じた
   failed --> running: 許可し直し、retry
+  failed --> decision: 許可し直したが、受け入れ条件がない
+  failed --> done: 前のPRをマージ
+  failed --> stopped: 前のPRを閉じた
   stopped --> running: 許可し直し、retry
+  stopped --> decision: 許可し直したが、受け入れ条件がない
+  stopped --> done: 前のPRをマージ
   unknown --> running: retry
+  unknown --> done: 前のPRをマージ
+  unknown --> stopped: 前のPRを閉じた
 ```
 
 - 図にない移り変わりは、`store.py`が拒みます。
@@ -137,8 +153,12 @@ stateDiagram-v2
 1. 動いているWorkerの状態をsystemdに尋ね、終わったものを次の状態に進める。
 2. GitHubからIssueとPRの状態を取得する。取得できなければ、ここで終える(REQ-028)。
 3. マージ、クローズ、許可の取り消しを反映する。
-4. 一時停止、利用制限、利用枠の使用割合、24時間の起動回数、レビュー待ちの上限を調べる。
-5. 始められるタスクを順に選び、上限まで起動する。
+4. 検証が終わったタスクを公開する。
+5. 一時停止、利用制限、利用枠の使用割合、24時間の起動回数、レビュー待ちの上限を調べる。
+6. 始められるタスクを順に選び、上限まで起動する。
+7. 判断待ち、失敗、要確認になったタスクのIssueに、コメントを書く。
+
+1と検証は、確認間隔の間も1秒ごとに行う。状態が変わったら、次の確認をすぐに始める。
 
 ### 重複を防ぐ仕組み
 
@@ -153,7 +173,7 @@ stateDiagram-v2
 2. Issueの内容と、許可者のコメントをファイルにして渡す。
 3. 隔離の中でWorkerを起動する。Workerは実装し、テストし、コミットして、結果をJSONで報告する。
 4. Dispatcherが、同じ隔離の中で検証コマンドを実行する。
-5. 変更を`mirror.git`に取り込む。作業領域のGitの設定やフックは使わない。
+5. コミットを、隔離の中でひとまとまりのファイル(`git bundle`)にし、`mirror.git`に取り込む。隔離の外では、作業領域に対してGitを動かさない。Workerが`.git`を開発PCの別のリポジトリへのリンクに変えると、その中身を公開してしまうため。これは4の前に行い、検証と公開の対象を1つのコミットに決める。
 6. コミットの差分とPRの本文に、秘密らしい文字列がないか調べる。
 7. `agent/issue-<番号>`だけをpushし、PRを作る。
 

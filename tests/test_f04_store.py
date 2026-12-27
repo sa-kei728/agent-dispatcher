@@ -28,14 +28,13 @@ class StoreTest(unittest.TestCase):
         names = {name: State(label) for label, name in re.findall(r'state "(.+)" as (\w+)', text)} | {"[*]": None}
         arrows = re.findall(r"^  (\S+) --> (\w+): ", text, re.MULTILINE)
         self.assertEqual(set(names.values()), {None, *State})
-        # A retry stays in the same run, so it is not a change of state here.
-        drawn = {(names[a], names[b]) for a, b in arrows if a != b}
+        drawn = {(names[a], names[b]) for a, b in arrows}
         self.assertEqual(drawn, {(before, after) for before, targets in MOVES.items() for after in targets})
 
     def test_other_changes_are_refused_and_change_nothing(self):
-        self.store.start(1, NOW, NOW)
-        with self.assertRaisesRegex(StoreError, "#1: 実行中から実行中"):
-            self.store.start(1, NOW, NOW)
+        self.store.start(1, "題名", NOW, NOW)
+        with self.assertRaisesRegex(StoreError, "#1は、もう動いています"):
+            self.store.start(1, "題名", NOW, NOW)
         with self.assertRaisesRegex(StoreError, "#1: 実行中から完了"):
             self.store.move(1, State.DONE)
         with self.assertRaisesRegex(StoreError, "#2: 記録なしから失敗"):
@@ -51,6 +50,14 @@ class StoreTest(unittest.TestCase):
         for read_only in (True, False):
             with self.assertRaisesRegex(StoreError, "版が違います"):
                 Store(self.path, read_only)
+
+    def test_f04_5_a_crash_before_the_tables_exist(self):
+        empty = self.path.with_name("empty.db")
+        empty.touch()
+        for read_only in (True, False, True):
+            store = Store(empty, read_only)
+            self.assertEqual(store.records(), {})
+            store.close()
 
     def test_only_the_owner_can_enter_the_folder(self):
         self.assertEqual(self.path.parent.stat().st_mode & 0o777, 0o700)

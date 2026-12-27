@@ -101,10 +101,8 @@ class PlanTest(CommandTest):
         self.github.add(2)
         self.github.add(3)
         self.github.branches = ["agent/issue-1"]
-        self.github.pulls = [
-            {"headRefName": "agent/issue-2", "isCrossRepository": False},
-            {"headRefName": "agent/issue-3", "isCrossRepository": True},  # anybody can open this one
-        ]
+        self.github.add_pull("agent/issue-2")
+        self.github.add_pull("agent/issue-3", fork=True)  # anybody can open this one
         start, refused = self.plan()
         self.assertEqual((start, sorted(refused)), ([3], [1, 2]))
         self.assertIn("要確認", refused[1])
@@ -133,7 +131,7 @@ class IncompleteAnswerTest(CommandTest):
             "missing issue": (edit(lambda r: r["issues"].update(totalCount=2)), "Issueが変わりました"),
             "missing field": (edit(lambda r: issue(r).pop("labels")), "必要な項目がありません"),
             "partial error": (lambda answer: answer | {"errors": [{"message": "timeout"}]}, "timeout"),
-            "not JSON": (lambda answer: b"<html>", "取得できません"),
+            "not JSON": (lambda answer: b"<html>", "つながりません"),
             "empty": (lambda answer: {}, "内容がありません"),
         }
         for name, (change, message) in cases.items():
@@ -144,7 +142,7 @@ class IncompleteAnswerTest(CommandTest):
         self.write_token("github-token", "wrong")
         self.assert_refused(lambda answer: answer, "401")
         self.github.close()
-        self.assert_refused(lambda answer: answer, "取得できません")
+        self.assert_refused(lambda answer: answer, "つながりません")
 
 
 if __name__ == "__main__":

@@ -12,8 +12,8 @@ Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承�
 |---|---|---|
 | [F01](features/F01-task-selection.md) | タスクの選択 | 作業中 |
 | [F02](features/F02-worker.md) | Workerの実行 | 作業中 |
-| [F03](features/F03-results.md) | 検証とPull Request | 未着手 |
-| [F04](features/F04-state.md) | 状態と異常時の動作 | 未着手 |
+| [F03](features/F03-results.md) | 検証とPull Request | 作業中 |
+| [F04](features/F04-state.md) | 状態と異常時の動作 | 作業中 |
 | [F05](features/F05-operation.md) | 設定、CLI、常駐 | 作業中 |
 | [F06](features/F06-security.md) | 隔離、秘密、利用量 | 作業中 |
 

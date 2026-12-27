@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fake_github import REPOSITORY, TOKEN, FakeGitHub  # noqa: E402
 
 from agent_dispatcher import cli  # noqa: E402
+from agent_dispatcher.store import Store  # noqa: E402
 
 CONFIG = f"""
 repository = "{REPOSITORY}"
@@ -57,6 +58,11 @@ class CommandTest(unittest.TestCase):
             code = cli.main(list(args))
         return code, out.getvalue(), err.getvalue()
 
+    def store(self):
+        store = Store(self.state / "state.db")
+        self.addCleanup(store.close)
+        return store
+
     def plan(self):
         """Return (numbers that start, {number: reason})."""
         code, out, err = self.command("plan", "--json")
@@ -92,6 +98,7 @@ class SandboxTest(CommandTest):
         self.addCleanup(patch.stop)
         self.write_token("claude-token", self.claude_token)
         self.addCleanup(self.stop_units)
+        self.github.origin = self.origin
 
     def git(self, *args, cwd=None):
         command = ["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *args]
@@ -119,6 +126,10 @@ class SandboxTest(CommandTest):
         done = subprocess.run(["systemctl", "--user", "is-active", self.unit(number)], capture_output=True, text=True)
         return done.stdout.strip() in ("active", "activating", "deactivating")
 
+    def let_end(self, number):
+        """End a Worker with the behaviour "wait". Unlike a fixed time, this is right on a slow computer too."""
+        (self.state / "work" / str(number) / "claude/go").touch()
+
     def wait_for(self, condition, seconds=40):
         deadline = time.monotonic() + seconds
         while not condition():
@@ -138,17 +149,26 @@ class SandboxTest(CommandTest):
         self.once()
         self.command("resume")
 
+    def until(self, number, *states, seconds=40):
+        """Repeat single rounds until a task has one of the states. Return the task."""
+        deadline = time.monotonic() + seconds
+        while (task := self.tasks().get(number, {"state": None}))["state"] not in states:
+            self.assertLess(time.monotonic(), deadline, task)
+            self.once()
+            time.sleep(0.2)
+        return task
+
     def tasks(self):
         code, out, err = self.command("status", "--json")
         self.assertEqual(code, 0, err)
         return {task["number"]: task for task in json.loads(out)["tasks"]}
 
-    def output(self, number, kind):
-        """Return the first event of a kind in the last log of an issue."""
+    def output(self, number, kind, subtype=None):
+        """Return the last event of a kind in the logs of an issue."""
         code, out, err = self.command("logs", str(number))
         self.assertEqual(code, 0, err)
         events = [json.loads(line) for line in out.splitlines() if line.startswith("{")]
-        return next(event for event in events if event["type"] == kind)
+        return [event for event in events if event["type"] == kind and subtype in (None, event.get("subtype"))][-1]
 
     def calls(self, number):
         path = self.state / "work" / str(number) / "claude/calls"

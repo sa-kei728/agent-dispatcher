@@ -16,7 +16,7 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 
 - When the user asks to go on with `次の一手` or a phase, work in pstack's `poteto-mode`. Start it as `.claude/skills/pstack-auto/SKILL.md` says, but do not suggest it and wait: this rule means that the user already said not to ask. Do not use it for a small fix or a question.
 - These rules take precedence over `poteto-mode` and its playbooks:
-  - Never merge a pull request or turn on auto-merge. The user merges.
+  - Merge a pull request when the user agreed to it in the conversation, such as by answering "OK" to your question. Its checks must have passed. Merge a stack in its order, and make sure that each next pull request then points to `main`. Without that agreement, ask, and go on with work that does not need the merge. This rule is for you: the Dispatcher and its Workers never merge (REQ-051).
   - Stop and ask before you change what a requirement or an accepted decision means, install something, spend money, or write to another repository. When only a part waits for the user, go on with the rest.
 - End each reply with the one next step, written as a short request that the user could send as it is, such as "Phase 0の項目4を進めて". Claude Code offers it as a suggestion, and the user accepts it with Tab. If you need a decision, ask only for that instead.
 
@@ -25,7 +25,7 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 Run the first two on Linux or WSL2, in the repository.
 
 - Check documents: `python3 scripts/check_docs.py`
-- Test: `python3 -m unittest discover tests`
+- Test: `python3 scripts/run_tests.py`. It runs the tests at the same time, and takes names of files, classes, or tests.
 - Check the setup (from Windows): `wsl -d Ubuntu-24.04 -- bash -lc "exec 2>&1; command -v bwrap socat rg node srt claude; grep -l ^sk-ant-oat ~/.config/agent-dispatcher/claude-token"`. It prints seven paths. The last one is missing when the file holds something other than a token, such as the login code from the browser. Never print what is in the token file.
 - Check the plugin: `claude plugin list` shows `pstack@pstack-jp` as enabled.
 
@@ -38,6 +38,7 @@ Run the first two on Linux or WSL2, in the repository.
 - Use the sections of `.github/pull_request_template.md` for every pull request.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
 - Never commit secrets, credentials, or personal data.
+- When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`, in words that fit every project. If a rule makes sense only here, say so instead.
 
 ## Documentation
 

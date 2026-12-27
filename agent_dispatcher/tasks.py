@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from agent_dispatcher.store import AT_WORK, NEW_APPROVAL_RESTARTS, State
+from agent_dispatcher.store import NEW_APPROVAL_RESTARTS, Kind, State
 
 PRIORITIES = ("priority:high", None, "priority:low")
 READY = "agent:ready"
@@ -47,6 +47,7 @@ class Snapshot:
     default_branch: str
     issues: tuple[Issue, ...]
     branches: frozenset[str]  # agent branches, and branches of open pull requests
+    pulls: frozenset[int] = frozenset()  # the numbers of the open pull requests
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class Plan:
     start: tuple[Issue, ...]
     waiting: tuple[Issue, ...]  # could start, but there is no place now
     refused: tuple[tuple[Issue, str], ...]
+    blocked: tuple[tuple[Issue, Kind, str], ...]  # refused, and only the developer can change that. Not recorded yet.
     hold: str | None  # why there is no place
 
 
@@ -83,51 +85,59 @@ def has_content(body, heading):
     return bool(rest.strip())
 
 
-def refusal(issue, record, snapshot, config):
-    """Return why an approved issue does not start, or None."""
+def refusal(issue, record, snapshot, config, now):
+    """Return why an approved issue does not start: a text, or a kind and a text when the developer must act. Or None."""
     if not issue.approval or issue.approval.by not in config.approvers:
         return f"許可者ではない人が{READY}を付けた"
     if issue.changed_at and issue.changed_at >= issue.approval.at:
         return f"許可の後に題名か本文が変わった。確かめてから{READY}を付け直す"
-    if record and not (record.state in NEW_APPROVAL_RESTARTS and issue.approval.at > record.approved_at):
-        return f"{record.state}: {record.reason}" if record.reason else str(record.state)
+    if record and record.wake_at and record.state is not State.PUBLISHING:
+        if record.wake_at > now:
+            return f"{record.state}: {record.reason}。{record.wake_at.astimezone():%m-%d %H:%M}から続ける"
+    elif record and not (record.state in NEW_APPROVAL_RESTARTS and issue.approval.at > record.approved_at):
+        return f"{record.state}: {record.reason or record.kind.label}" if record.kind else str(record.state)
     open_dependencies = [item.name for item in issue.dependencies if not item.completed]
     if open_dependencies:
         return f"依存待ち: {'、'.join(open_dependencies)}"
     wanted = config.acceptance_headings
     names = [wanted[issue.type]] if issue.type in wanted else list(wanted.values())
     if not any(has_content(issue.body, name) for name in names):
-        return f"{State.DECISION}: 受け入れ条件がない。見出し「{'」か「'.join(names)}」に書く"
+        return Kind.CRITERIA, f"受け入れ条件がない。見出し「{'」か「'.join(names)}」に書く"
     if not record and branch_name(issue.number) in snapshot.branches:
-        return f"{State.UNKNOWN}: 記録がないのに、{branch_name(issue.number)}のブランチかPRがある"
+        return Kind.FOREIGN, f"記録がないのに、{branch_name(issue.number)}のブランチかPRがある"
     return None
 
 
-def places(records, start_times, usage, paused, now, limits):
+def places(records, start_times, usage, paused, hold, now, limits):
     """Return how many tasks may start now, and why not more."""
-    states = [record.state for record in records.values()]
     if paused:
         return 0, "一時停止中"
+    if hold and (hold["until"] is None or now.timestamp() < hold["until"]):
+        until = f"{datetime.fromtimestamp(hold['until']).astimezone():%m-%d %H:%M}まで" if hold["until"] else "`resume`するまで"
+        return 0, f"{hold['reason']}({until})"
     for name, limit in (("5時間枠", limits.stop_at_5h_percent), ("週の枠", limits.stop_at_week_percent)):
         used = usage.get(name)
         if used and used["percent"] >= limit and now.timestamp() < used["resets_at"]:
             return 0, f"Claudeの{name}を{used['percent']:.0f}%使った(上限{limit}%)"
     return min(
-        (limits.workers - sum(state in AT_WORK for state in states), f"同時に動くWorkerの上限({limits.workers})"),
+        (limits.workers - sum(record.active for record in records.values()), f"同時に動くWorkerの上限({limits.workers})"),
         (limits.starts_per_day - sum(now - at < DAY for at in start_times), f"24時間の起動回数の上限({limits.starts_per_day})"),
-        (limits.waiting_for_review - states.count(State.REVIEW), f"レビュー待ちの上限({limits.waiting_for_review})"),
+        (limits.waiting_for_review - sum(record.state is State.REVIEW for record in records.values()), f"レビュー待ちの上限({limits.waiting_for_review})"),
     )
 
 
-def make_plan(snapshot, records, config, now, start_times=(), usage=None, paused=False):
+def make_plan(snapshot, records, config, now, start_times=(), usage=None, paused=False, hold=None):
     approved = sorted((issue for issue in snapshot.issues if READY in issue.labels), key=lambda issue: issue.rank)
-    answers = [(issue, refusal(issue, records.get(issue.number), snapshot, config)) for issue in approved]
-    ready = [issue for issue, reason in answers if reason is None]
-    count, hold = places(records, start_times, usage or {}, paused, now, config.limits)
+    answers = [(issue, refusal(issue, records.get(issue.number), snapshot, config, now)) for issue in approved]
+    ready = [issue for issue, answer in answers if answer is None]
+    count, why = places(records, start_times, usage or {}, paused, hold, now, config.limits)
     count = max(count, 0)
+    blocked = [(issue, *answer) for issue, answer in answers if isinstance(answer, tuple)]
+    texts = {issue.number: f"{kind.state}: {text}" for issue, kind, text in blocked}
     return Plan(
         start=tuple(ready[:count]),
         waiting=tuple(ready[count:]),
-        refused=tuple((issue, reason) for issue, reason in answers if reason),
-        hold=hold if len(ready) > count or paused else None,
+        refused=tuple((issue, texts.get(issue.number, answer)) for issue, answer in answers if answer),
+        blocked=tuple(blocked),
+        hold=why if len(ready) > count or paused or hold else None,
     )

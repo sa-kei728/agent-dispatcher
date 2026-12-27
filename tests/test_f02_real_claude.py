@@ -28,21 +28,27 @@ class RealClaudeTest(SandboxTest):
         self.git("add", "--force", ".")
         self.git("commit", "--quiet", "--message=rules")
 
-    def test_f02_1_rules_and_skills_of_the_repository(self):
+    def test_f02_1_and_f03_10_rules_and_skills_of_the_repository(self):
         body = "`hello.txt`を新しく作り、挨拶を1行書く。\n\n## Acceptance Criteria\n\n- `hello.txt`に挨拶が1行ある\n"
         self.github.add(1, title="挨拶のファイルを加える", body=body)
-        self.once()
-        self.wait_for(lambda: not self.is_active(1), seconds=290)
-        self.command("pause")
-        self.once()
-        task = self.tasks()[1]
-        self.assertEqual(task["state"], "検証中", task)
+        self.until(1, "レビュー待ち", seconds=290)
         repo = self.state / "work/1/repo"
         self.assertEqual(self.git("show", "agent/issue-1:hello.txt", cwd=repo).splitlines()[0], "KUMQUAT-7")
         self.assertEqual(self.git("status", "--porcelain", cwd=repo), "")
-        start = self.output(1, "system")
+        start = self.output(1, "system", "init")
         self.assertIn("greet-politely", start["skills"])
         self.assertEqual(start["permissionMode"], "auto")
+        (pull,) = self.github.pulls
+        self.assertIn("Closes #1", pull["body"])
+        # A review goes on in the same pull request.
+        pull["reviews"].append(self.github.text("挨拶の行の最後に、感嘆符`!`を付けてください。"))
+        self.github.unlabel(1)
+        self.github.label(1)
+        self.once()
+        self.until(1, "レビュー待ち", seconds=290)
+        self.assertEqual(len(self.github.pulls), 1)
+        lines = self.git("show", "agent/issue-1:hello.txt").splitlines()
+        self.assertEqual((lines[0], lines[1][-1] in "!!"), ("KUMQUAT-7", True), lines)
 
 
 if __name__ == "__main__":
