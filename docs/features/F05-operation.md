@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| 状態 | 未着手 |
+| 状態 | 作業中 |
 | 対応する要求 | REQ-031, REQ-032, REQ-033, REQ-034, REQ-035, REQ-036, REQ-037, REQ-060 |
-| テスト | 未作成 |
+| テスト | `tests/test_f05_command.py` |
 
 ## 目的
 
@@ -63,6 +63,9 @@ not_run = "skipped="
 ```
 
 Claude Codeに必要な通信先は、書かなくても許可します。
+
+- `sandbox`の`read`と`write`には、ホームフォルダーの全体や、認証情報のあるフォルダー(`~/.ssh`など)を書けません。
+- GitHubのトークンは`~/.config/agent-dispatcher/github-token`に、本人だけが読めるように置きます。`plan`には、対象リポジトリのContents、Issues、Pull requestsの読み取りの権限が要ります。
 
 ### 常駐
 

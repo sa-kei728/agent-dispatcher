@@ -6,15 +6,15 @@
 
 ## 現在地
 
-Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)も終わり、8項目すべてが合格しました([結果](phase0.md#確かめること))。設計は`srt`のまま進めます。実装はまだありません。
+Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)も終わり、8項目すべてが合格しました([結果](phase0.md#確かめること))。設計は`srt`のまま進めます。Phase 2を始めました。`plan`が動き、次は隔離したWorkerの起動です。
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
-| [F01](features/F01-task-selection.md) | タスクの選択 | 未着手 |
+| [F01](features/F01-task-selection.md) | タスクの選択 | 作業中 |
 | [F02](features/F02-worker.md) | Workerの実行 | 未着手 |
 | [F03](features/F03-results.md) | 検証とPull Request | 未着手 |
 | [F04](features/F04-state.md) | 状態と異常時の動作 | 未着手 |
-| [F05](features/F05-operation.md) | 設定、CLI、常駐 | 未着手 |
+| [F05](features/F05-operation.md) | 設定、CLI、常駐 | 作業中 |
 | [F06](features/F06-security.md) | 隔離、秘密、利用量 | 未着手 |
 
 ## 次の一手
@@ -57,9 +57,10 @@ WSL2のUbuntu 24.04で使います。pstackだけは、Claude Codeを使うPCに
 | Node.js 22.12以降、`srt` 0.0.84、Claude Code | Phase 0から | [Phase 0の準備](phase0.md#準備) | エージェント。開発者の了解を得てから |
 | Claudeのトークン | Phase 0の項目4から | [Phase 0の準備](phase0.md#準備) | 開発者。ブラウザーでのログインが必要なため |
 | `~/zephyrproject`とZephyr SDK | Phase 0の項目2、3と、Phase 4 | [runtime-inspectorのF01](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/features/F01-connection.md)の手順 | 開発者 |
+| GitHubのトークン | Phase 2の終わりに、本物のリポジトリで`plan`を試すとき | [F05の設定](features/F05-operation.md#設定)の場所に置く | 開発者。GitHubの画面で作るため |
 | pstackのプラグイン | いつでも。なくても作業はできる | [harness.md](ja/harness.md#導入) | 開発者 |
 
-今の開発PCには、すべてあります(2026-12-27)。Claudeのトークンの期限は、発行から1年です。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は無効で、Windowsの`.wslconfig`はありません。
+今の開発PCには、GitHubのトークンのほかはすべてあります(2026-12-27)。Claudeのトークンの期限は、発行から1年です。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は無効で、Windowsの`.wslconfig`はありません。
 
 ## 未解決事項
 
