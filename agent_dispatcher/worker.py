@@ -288,20 +288,28 @@ class Workers:
 
     def _start(self, logs, number, command, work):
         logs.mkdir(mode=0o700, parents=True, exist_ok=True)
+        started = logs / "unit.txt"  # systemd makes it when the unit starts
+        started.unlink(missing_ok=True)
         limits = self.config.limits
         properties = {
             "WorkingDirectory": work, "RuntimeMaxSec": limits.task_minutes * 60, "TimeoutStopSec": STOP_SECONDS,
             "MemoryMax": f"{limits.memory_gb}G", "MemorySwapMax": 0, "OOMPolicy": "stop",
-            "StandardOutput": "null", "StandardError": f"file:{logs / 'unit.txt'}",
+            "StandardOutput": "null", "StandardError": f"file:{started}",
             "ExecStopPost": f'/bin/sh "{HERE / "end.sh"}" "{logs / "end"}"',
         }  # fmt: skip
         words = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={self.unit(number)}"]
         words += [f"--property={name}={value}" for name, value in properties.items()]
         # -I: the working folder belongs to the Worker, so Python must not load modules from it.
         words += [sys.executable, "-I", str(HERE / "record.py"), str(logs), json.dumps(self.config.secret_rules)]
-        done = subprocess.run([*words, *command], capture_output=True, text=True, timeout=60)
-        if done.returncode:
-            raise OSError(f"systemdで起動できません: {done.stderr.strip()[-300:]}")
+        for left in reversed(range(SYSTEMD_TRIES)):
+            done = subprocess.run([*words, *command], capture_output=True, text=True, timeout=60)
+            if not done.returncode:
+                return
+            if left:
+                time.sleep(SYSTEMD_PAUSE)
+            if started.exists():  # it did start, and only the answer was lost. A second Worker must not follow.
+                return
+        raise OSError(f"systemdで起動できません: {done.stderr.strip()[-300:]}")
 
     def stop(self, number):
         """Ask systemd to stop a Worker. It gets 30 seconds, then all of its programs are killed."""

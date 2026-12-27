@@ -3,6 +3,7 @@
 import json
 import os
 import random
+import shutil
 import signal
 import subprocess
 import sys
@@ -90,14 +91,16 @@ with store.change():
 
 class SystemdTest(CommandTest):
     def setUp(self):
-        """A systemctl that cannot reach systemd as often as the file "failures" has lines."""
+        """Programs that cannot reach systemd as often as the file "failures" has lines."""
         super().setUp()
         self.calls, self.failures = self.home / "calls", self.home / "failures"
+        self.started = self.home / "logs/unit.txt"  # systemd makes it when it starts a Worker
         program = self.home / "bin/systemctl"
         program.parent.mkdir()
         program.write_text(f"""#!/bin/sh
 echo "$*" >> {self.calls}
 if [ -s {self.failures} ]; then
+    head -1 {self.failures} | grep -q started && touch {self.started}
     sed -i 1d {self.failures}
     echo "Failed to get properties: Transport endpoint is not connected" >&2
     exit 1
@@ -105,6 +108,7 @@ fi
 echo active
 """, encoding="utf-8")
         program.chmod(0o755)
+        shutil.copy(program, program.with_name("systemd-run"))
         for patch in (mock.patch.dict(os.environ, PATH=f"{program.parent}:{os.environ['PATH']}"),
                       mock.patch("agent_dispatcher.worker.SYSTEMD_PAUSE", 0.01)):  # fmt: skip
             patch.start()
@@ -123,6 +127,24 @@ echo active
         self.failures.write_text("x\n" * 100, encoding="utf-8")
         with self.assertRaisesRegex(OSError, "Transport endpoint is not connected"):
             self.workers.running(1)
+        with self.assertRaisesRegex(OSError, "Transport endpoint is not connected"):
+            self.start()
+
+    def start(self):
+        """Start a Worker, and return how often systemd was asked to."""
+        self.calls.unlink(missing_ok=True)
+        self.workers._start(self.started.parent, 1, ["true"], self.home)
+        return len(self.calls.read_text(encoding="utf-8").splitlines())
+
+    def test_a_start_is_tried_again(self):
+        self.failures.write_text("x\nx\n", encoding="utf-8")
+        self.assertEqual(self.start(), 3)
+
+    def test_a_start_without_an_answer_does_not_lead_to_a_second_worker(self):
+        self.failures.write_text("x\nstarted\n", encoding="utf-8")
+        self.assertEqual(self.start(), 2)
+        self.failures.write_text("x\n", encoding="utf-8")  # the file of an earlier start does not count
+        self.assertEqual(self.start(), 2)
 
 
 class OperationTest(Base):
@@ -205,7 +227,7 @@ class OperationTest(Base):
 
     def test_f04_7_the_computer_stopped(self):
         self.github.add(1)
-        self.behaviour({1: {"sleep": 60}})
+        self.behaviour({1: {"shell": "true", "sleep": 60}})  # no commit that the kill could cut in two
         self.once()
         self.wait_for(lambda: self.calls(1))
         subprocess.run(["systemctl", "--user", "kill", "--signal=KILL", self.unit(1)], capture_output=True)
@@ -245,7 +267,7 @@ class OperationTest(Base):
         found = {number: [{"type": "Task", "title": f"found by {number}", "body": "x"}] for number in numbers}
         self.behaviour({number: {"sleep": 1, "report": {"follow_ups": found[number]}} for number in numbers})
         env, kills = os.environ | {"PYTHONPATH": str(ROOT)}, 0
-        deadline = time.monotonic() + 100
+        deadline = time.monotonic() + 200  # a busy computer needs 100
         while {task["state"] for task in self.tasks().values()} != {"レビュー待ち"} or len(self.tasks()) < 3:
             self.assertLess(time.monotonic(), deadline, self.tasks())
             run = subprocess.Popen([sys.executable, "-m", "agent_dispatcher", "run"], env=env, cwd=self.home,
