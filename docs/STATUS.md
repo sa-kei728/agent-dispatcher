@@ -6,22 +6,27 @@
 
 ## 現在地
 
-Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)も終わり、8項目すべてが合格しました([結果](phase0.md#確かめること))。設計は`srt`のまま進めます。Phase 2では、`plan`と、隔離したWorkerの起動、停止、ログまで動きます。検証とPRの作成はまだないので、終わったWorkerは`検証中`のまま止まります。
+Phase 0(実現性の確認)とPhase 2(最小構成)が終わり、Phase 3(自律的な連続開発)の実装も終わりました。許可したIssueを選び、隔離した中で実行し、検証してPRを作り、異常から復旧するところまで動きます。常駐の[手順書](ja/install.md)もあります。
+
+Phase 3で残っているのは、開発者の作業が要る次の2つです。**本物のGitHubには、まだ1度も書き込んでいません。** 自動テストは、模擬のGitHubを使います。
+
+- F05-2: VS Codeを閉じて10分待つ確認
+- テスト専用のリポジトリでの[検証シナリオ](#検証シナリオと受け入れ条件)
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
-| [F01](features/F01-task-selection.md) | タスクの選択 | 作業中 |
-| [F02](features/F02-worker.md) | Workerの実行 | 作業中 |
-| [F03](features/F03-results.md) | 検証とPull Request | 作業中 |
-| [F04](features/F04-state.md) | 状態と異常時の動作 | 作業中 |
+| [F01](features/F01-task-selection.md) | タスクの選択 | 完了 |
+| [F02](features/F02-worker.md) | Workerの実行 | 完了 |
+| [F03](features/F03-results.md) | 検証とPull Request | 完了 |
+| [F04](features/F04-state.md) | 状態と異常時の動作 | 完了 |
 | [F05](features/F05-operation.md) | 設定、CLI、常駐 | 作業中 |
-| [F06](features/F06-security.md) | 隔離、秘密、利用量 | 作業中 |
+| [F06](features/F06-security.md) | 隔離、秘密、利用量 | 完了 |
 
 ## 次の一手
 
-1. 開発者が、[D-013とD-014](decisions.md)を確認し、[PR #1](https://github.com/sa-kei728/agent-dispatcher/pull/1)、[#9](https://github.com/sa-kei728/agent-dispatcher/pull/9)、[#10](https://github.com/sa-kei728/agent-dispatcher/pull/10)、[#11](https://github.com/sa-kei728/agent-dispatcher/pull/11)を、この順にマージする。
-2. 開発者が、GitHubの読み取りだけのトークンを置く([F05の設定](features/F05-operation.md#設定))。その後、本物のリポジトリで`check`と`plan`を試す。
-3. Phase 3として、検証とPRの作成(F03)を作る。機能ごとの進み具合は、issue #3(F01)から#8(F06)に書く。
+1. 開いているPRを、番号の小さい順にマージする。開発者が了解すれば、エージェントが行う。
+2. テスト専用のリポジトリで、検証シナリオとF05-2を確かめる。リポジトリの作成には開発者の了解が、トークンを置くことには開発者の作業が要る([手順書の2](ja/install.md#2-トークンを置く))。
+3. Phase 4として、runtime-inspector-for-zephyrに同じ準備をし、まず`check`と`plan`だけを試す。
 
 ## 開発計画
 
@@ -54,11 +59,11 @@ WSL2のUbuntu 24.04で使います。pstackだけは、Claude Codeを使うPCに
 
 | 要るもの | 使うとき | 入れるコマンド | 実行する人 |
 |---|---|---|---|
-| `bubblewrap`、`socat`、`ripgrep` | Phase 0から | `sudo apt-get install bubblewrap socat ripgrep` | 開発者。パスワードが必要なため |
-| Node.js 22.12以降、`srt` 0.0.84、Claude Code | Phase 0から | [Phase 0の準備](phase0.md#準備) | エージェント。開発者の了解を得てから |
-| Claudeのトークン | Phase 0の項目4から | [Phase 0の準備](phase0.md#準備) | 開発者。ブラウザーでのログインが必要なため |
-| `~/zephyrproject`とZephyr SDK | Phase 0の項目2、3と、Phase 4 | [runtime-inspectorのF01](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/features/F01-connection.md)の手順 | 開発者 |
-| GitHubのトークン | Phase 2の終わりに、本物のリポジトリで`plan`を試すとき | [F05の設定](features/F05-operation.md#設定)の場所に置く | 開発者。GitHubの画面で作るため |
+| `bubblewrap`、`socat`、`ripgrep` | いつも | `sudo apt-get install bubblewrap socat ripgrep` | 開発者。パスワードが必要なため |
+| Node.js 22.12以降、`srt` 0.0.84、Claude Code | いつも | [Phase 0の準備](phase0.md#準備) | エージェント。開発者の了解を得てから |
+| Claudeのトークン | 本物のClaude Codeを動かすとき | [Phase 0の準備](phase0.md#準備) | 開発者。ブラウザーでのログインが必要なため |
+| `~/zephyrproject`とZephyr SDK | F05-5のテストと、Phase 4 | [runtime-inspectorのF01](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/features/F01-connection.md)の手順 | 開発者 |
+| GitHubのトークン | 本物のリポジトリで使うとき。`plan`だけなら読み取り、`run`には書き込みの権限 | [手順書の2](ja/install.md#2-トークンを置く) | 開発者。GitHubの画面で作るため |
 | pstackのプラグイン | いつでも。なくても作業はできる | [harness.md](ja/harness.md#導入) | 開発者 |
 
 今の開発PCには、GitHubのトークンのほかはすべてあります(2026-12-27)。Claudeのトークンの期限は、発行から1年です。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は無効で、Windowsの`.wslconfig`はありません。

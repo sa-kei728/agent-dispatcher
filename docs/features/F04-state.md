@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 状態 | 作業中 |
+| 状態 | 完了 |
 | 対応する要求 | REQ-022, REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-029, REQ-030, REQ-047, REQ-056, REQ-057, REQ-058, REQ-059 |
 | テスト | `tests/test_f04_operation.py`、`tests/test_f04_store.py`、`tests/test_f03_results.py`(F04-11、F04-13)、`tests/test_f05_command.py`(F04-9) |
 
