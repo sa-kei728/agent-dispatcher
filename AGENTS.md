@@ -4,7 +4,7 @@
 
 ## Project
 
-Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code on each one in isolation, checks the result, and opens a pull request. It is planned in Python 3.12 for Ubuntu 24.04 and WSL2. There is no code yet.
+Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code on each one in isolation, checks the result, and opens a pull request. It is planned in Python 3.12 for Ubuntu 24.04 and WSL2. The code is in `agent_dispatcher/`, once it exists.
 
 ## Start and end of work
 
@@ -22,8 +22,10 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 
 ## Commands
 
-<!-- Add the commands to test and lint with the first code. -->
+Run the first two on Linux or WSL2, in the repository.
 
+- Check documents: `python3 scripts/check_docs.py`
+- Test: `python3 -m unittest discover tests`
 - Check the setup (from Windows): `wsl -d Ubuntu-24.04 -- bash -lc "exec 2>&1; command -v bwrap socat rg node srt claude; grep -l ^sk-ant-oat ~/.config/agent-dispatcher/claude-token"`. It prints seven paths. The last one is missing when the file holds something other than a token, such as the login code from the browser. Never print what is in the token file.
 - Check the plugin: `claude plugin list` shows `pstack@pstack-jp` as enabled.
 
@@ -32,6 +34,7 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 - Keep each change small and limited to the request.
 - Before you add or change a requirement, and when you review the requirements, follow `.claude/skills/refine-requirements/SKILL.md`. Keep the nine indicators in `docs/requirements.md` up to date.
 - Record each bug, feature, and piece of work that you leave for later as a GitHub issue with the type `Bug`, `Feature`, or `Task`, as `.claude/skills/track-work/SKILL.md` says.
+- Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
 - Use the sections of `.github/pull_request_template.md` for every pull request.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
 - Never commit secrets, credentials, or personal data.
