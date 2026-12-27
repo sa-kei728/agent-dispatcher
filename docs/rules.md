@@ -62,7 +62,7 @@ No file holds these settings, so this table does. Update it when you change one.
 
 | Setting | Value | Reason | Set |
 |---|---|---|---|
-| Ruleset for `main` | Pull request and the check `Documents and tests` required, no force push, no deletion | No untested change, and the history stays | Yes |
+| Ruleset for `main` | Pull request and the check `Documents and tests` required, no force push, no deletion. Nobody can bypass it, administrators included | No untested change, and the history stays | Yes |
 | Ruleset for tags `v*` | No change, no deletion | See [Releases](#4-releases) | Yes |
 | Auto-merge, and deletion of merged branches | On | No waiting for checks | Yes |
 | Dependabot alerts and security updates | On | See [Updates](#6-updates) | Yes |
