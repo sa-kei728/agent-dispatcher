@@ -19,6 +19,7 @@ Agents read [AGENTS.md](../AGENTS.md) every time, so a rule that they must follo
 ## 2. Pull requests
 
 - `main` changes only through pull requests, and only when the checks have passed.
+- Administrators are exempt on GitHub, so that they can repair `main`. An agent with their rights uses the exemption only when the user explicitly asks for it.
 - Use the sections of the [template](../.github/pull_request_template.md).
 - A person agrees to the content before the merge. After that, GitHub may merge it by itself when the checks pass.
 - An agent that works with the developer merges it when the developer agreed in the conversation. The Dispatcher and its Workers never merge.
@@ -62,14 +63,15 @@ No file holds these settings, so this table does. Update it when you change one.
 
 | Setting | Value | Reason | Set |
 |---|---|---|---|
-| Ruleset for `main` | Pull request and checks required, no force push, no deletion | No untested change, and the history stays | Not yet |
-| Ruleset for tags `v*` | No change, no deletion | See [Releases](#4-releases) | Not yet |
-| Auto-merge, and deletion of merged branches | On | No waiting for checks | Not yet |
+| Ruleset for `main` | Pull request and the check `Documents and tests` required, no force push. Administrators are exempt: they can force push, push directly, and merge without the checks | No untested change by mistake, while an administrator can still repair the history | Yes |
+| Ruleset for the deletion of `main` | Nobody can delete it, administrators included | The history stays | Yes |
+| Ruleset for tags `v*` | No change, no deletion | See [Releases](#4-releases) | Yes |
+| Auto-merge, and deletion of merged branches | On | No waiting for checks | Yes |
 | Dependabot alerts and security updates | On | See [Updates](#6-updates) | Yes |
 | Secret scanning and push protection | On | See [section 3](#3-what-must-not-become-public) | Yes |
 | Private vulnerability reporting | On | See [Support](#5-support) | Yes |
 | Default permission of GitHub Actions | Read only | Less damage if a workflow is taken over | Yes |
-| Wiki | Off | See section 9 | Not yet |
+| Wiki | Off | See section 9 | Yes |
 
 ## 9. Change a rule
 

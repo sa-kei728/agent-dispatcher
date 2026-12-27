@@ -25,8 +25,7 @@ Phase 3で残っているのは、開発者の作業が要る次の2つです。
 ## 次の一手
 
 1. テスト専用のリポジトリで、検証シナリオとF05-2を確かめる。リポジトリの作成には開発者の了解が、トークンを置くことには開発者の作業が要る([手順書の2](ja/install.md#2-トークンを置く))。
-2. GitHubの設定を、[ルールの表](ja/rules.md#8-githubの設定)に合わせる(#15)。開発者の了解が要る。
-3. Phase 4として、runtime-inspector-for-zephyrに同じ準備をし、まず`check`と`plan`だけを試す。
+2. Phase 4として、runtime-inspector-for-zephyrに同じ準備をし、まず`check`と`plan`だけを試す。
 
 ## 開発計画
 
