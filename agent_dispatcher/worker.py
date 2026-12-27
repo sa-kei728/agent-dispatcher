@@ -17,7 +17,7 @@ from agent_dispatcher.store import Kind
 
 HERE = Path(__file__).resolve().parent
 CLAUDE_HOST = "api.anthropic.com"
-FORBIDDEN_HOST = "example.com"
+UNUSED_HOSTS = ("example.com", "example.org", "example.net")  # the probe tries one that is not allowed
 TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"
 HIDDEN = ("/home", "/mnt", "/root", "/run", "/tmp")  # all places of Unix sockets, see D-012
 MINIMUM = {"claude": (2, 1, 358), "srt": (0, 0, 84)}
@@ -214,8 +214,9 @@ class Workers:
         private += [canary, self.state / "state.db", self.state / "mirror.git", self.config.github_token_file, "/mnt/c"]
         sandbox, sockets = self.config.sandbox, str(self.socket_folder(number))
         granted = [str(path) for path in (work, *sandbox.read, *sandbox.write)]
+        forbidden = next(host for host in UNUSED_HOSTS if host not in sandbox.hosts or host == UNUSED_HOSTS[-1])
         ask = {
-            "work": str(work / "tmp" / "probe"), "allowed": CLAUDE_HOST, "forbidden": FORBIDDEN_HOST,
+            "work": str(work / "tmp" / "probe"), "allowed": CLAUDE_HOST, "forbidden": forbidden,
             "private": sorted({*map(str, private)}), "canaries": [str(canary)],
             "programs": [[str(WINDOWS_PROGRAM), "/c", "exit", "0"], ["systemd-run", "--user", "--wait", "true"]],
             "tops": sorted({*HIDDEN, str(Path.home()), "/var/run"}), "skip": granted,

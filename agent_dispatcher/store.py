@@ -120,8 +120,11 @@ class Store:
         try:
             if not read_only:
                 path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            mode = "ro" if read_only else "rwc"
+            # Not "ro": after a crash in the middle of a change, SQLite must be able to take that change back.
+            mode = "rw" if read_only else "rwc"
             self.db = sqlite3.connect(f"{path.as_uri()}?mode={mode}", uri=True, timeout=5, isolation_level=None)
+            if read_only:
+                self.db.execute("PRAGMA query_only = ON")
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
             if version == 0 and not read_only:
                 with self.change():

@@ -2,6 +2,7 @@
 
 import json
 import os
+import random
 import signal
 import subprocess
 import sys
@@ -57,8 +58,11 @@ import sys, time
 from pathlib import Path
 from agent_dispatcher.store import State, Store
 store = Store(Path({str(self.state / "state.db")!r}))
+store.db.execute("PRAGMA cache_size = 1")  # so that a part of the change is in the file already
 with store.change():
     store._move(1, State.VERIFYING)
+    for number in range(100):
+        store.db.execute("INSERT INTO fact VALUES (?, ?)", (str(number), "x" * 5000))
     store.db.execute("UPDATE run SET ended_at = 'x'")
     print("half", flush=True)
     time.sleep(60)
@@ -68,7 +72,8 @@ with store.change():
         self.assertEqual(writer.stdout.readline(), b"half\n")
         writer.send_signal(signal.SIGKILL)
         writer.wait()
-        self.assertIn("実行中、経過", self.command("status")[1])
+        code, out, err = self.command("status")
+        self.assertEqual((code, "実行中、経過" in out), (0, True), err)
         self.assertEqual(len(self.store().open_runs()), 1)
 
     def test_commands_that_do_not_fit_the_state(self):
@@ -187,6 +192,35 @@ class OperationTest(Base):
         self.command("retry", "1")
         self.until(1, "レビュー待ち")
         self.assertEqual(len(self.github.pulls), 1)
+
+    def test_f03_6_and_f01_5_killed_again_and_again(self):
+        """A real process, killed at any moment. Every task still gets one Worker, one pull request, and one of each issue."""
+        self.write_config(self.config + "[[verify]]\nname = 'tests'\ncommand = 'sleep 1'\n")
+        chance = random.Random(os.environ.get("SEED"))
+        numbers = (1, 2, 3)
+        for number in numbers:
+            self.github.add(number)
+        found = {number: [{"type": "Task", "title": f"found by {number}", "body": "x"}] for number in numbers}
+        self.behaviour({number: {"sleep": 1, "report": {"follow_ups": found[number]}} for number in numbers})
+        env, kills = os.environ | {"PYTHONPATH": str(ROOT)}, 0
+        deadline = time.monotonic() + 100
+        while {task["state"] for task in self.tasks().values()} != {"レビュー待ち"} or len(self.tasks()) < 3:
+            self.assertLess(time.monotonic(), deadline, self.tasks())
+            run = subprocess.Popen([sys.executable, "-m", "agent_dispatcher", "run"], env=env, cwd=self.home,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # fmt: skip
+            time.sleep(chance.uniform(0.6, 3.5))
+            run.kill()
+            run.wait()
+            kills += 1
+            for number, task in self.tasks().items():  # the only state that needs a person, when the start was cut in two
+                if task["state"] == "要確認":
+                    self.assertEqual(self.calls(number), 0)
+                    self.command("retry", str(number))
+        self.assertGreater(kills, 2)
+        self.assertEqual([self.calls(number) for number in numbers], [1, 1, 1])
+        self.assertEqual(sorted(pull["head"] for pull in self.github.pulls), [f"agent/issue-{number}" for number in numbers])
+        titles = [issue["title"] for issue in self.github.issues.values() if issue["title"].startswith("found")]
+        self.assertEqual(sorted(titles), [f"found by {number}" for number in numbers])
 
     def test_f04_8_github_is_not_reachable(self):
         self.github.add(1)
