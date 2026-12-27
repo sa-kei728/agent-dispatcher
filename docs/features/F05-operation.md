@@ -65,7 +65,8 @@ not_run = "skipped="
 Claude Codeに必要な通信先は、書かなくても許可します。
 
 - `sandbox`の`read`と`write`には、ホームフォルダーの全体や、認証情報のあるフォルダー(`~/.ssh`など)を書けません。
-- GitHubのトークンは`~/.config/agent-dispatcher/github-token`に、本人だけが読めるように置きます。`plan`には、対象リポジトリのContents、Issues、Pull requestsの読み取りの権限が要ります。
+- `secret_patterns`に、秘密とみなす形式を正規表現で加えられます(F06)。
+- GitHubのトークンは`~/.config/agent-dispatcher/github-token`に、本人だけが読めるように置きます。対象リポジトリだけの、Contents、Issues、Pull requestsの権限が要ります。`plan`だけなら読み取り、`run`には書き込みです。
 
 ### 常駐
 

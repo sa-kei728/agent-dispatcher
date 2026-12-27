@@ -25,7 +25,7 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 Run the first two on Linux or WSL2, in the repository.
 
 - Check documents: `python3 scripts/check_docs.py`
-- Test: `python3 -m unittest discover tests`
+- Test: `python3 scripts/run_tests.py`. It runs the tests at the same time, and takes names of files, classes, or tests.
 - Check the setup (from Windows): `wsl -d Ubuntu-24.04 -- bash -lc "exec 2>&1; command -v bwrap socat rg node srt claude; grep -l ^sk-ant-oat ~/.config/agent-dispatcher/claude-token"`. It prints seven paths. The last one is missing when the file holds something other than a token, such as the login code from the browser. Never print what is in the token file.
 - Check the plugin: `claude plugin list` shows `pstack@pstack-jp` as enabled.
 

@@ -28,14 +28,13 @@ class StoreTest(unittest.TestCase):
         names = {name: State(label) for label, name in re.findall(r'state "(.+)" as (\w+)', text)} | {"[*]": None}
         arrows = re.findall(r"^  (\S+) --> (\w+): ", text, re.MULTILINE)
         self.assertEqual(set(names.values()), {None, *State})
-        # A retry stays in the same run, so it is not a change of state here.
-        drawn = {(names[a], names[b]) for a, b in arrows if a != b}
+        drawn = {(names[a], names[b]) for a, b in arrows}
         self.assertEqual(drawn, {(before, after) for before, targets in MOVES.items() for after in targets})
 
     def test_other_changes_are_refused_and_change_nothing(self):
-        self.store.start(1, NOW, NOW)
-        with self.assertRaisesRegex(StoreError, "#1: 実行中から実行中"):
-            self.store.start(1, NOW, NOW)
+        self.store.start(1, "題名", NOW, NOW)
+        with self.assertRaisesRegex(StoreError, "#1は、もう動いています"):
+            self.store.start(1, "題名", NOW, NOW)
         with self.assertRaisesRegex(StoreError, "#1: 実行中から完了"):
             self.store.move(1, State.DONE)
         with self.assertRaisesRegex(StoreError, "#2: 記録なしから失敗"):

@@ -8,11 +8,12 @@ import secrets
 import shlex
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent_dispatcher.config import CONFIG_DIR, PRIVATE, STATE_DIR, ConfigError, read_token
-from agent_dispatcher.store import State
+from agent_dispatcher.store import Kind
 
 HERE = Path(__file__).resolve().parent
 CLAUDE_HOST = "api.anthropic.com"
@@ -22,6 +23,7 @@ HIDDEN = ("/home", "/mnt", "/root", "/run", "/tmp")  # all places of Unix socket
 MINIMUM = {"claude": (2, 1, 358), "srt": (0, 0, 84)}
 WINDOWS_PROGRAM = Path("/mnt/c/Windows/System32/cmd.exe")
 STOP_SECONDS = 30
+NEWS = "default.bundle"  # newer commits of the default branch, for a folder that exists
 
 TEXT = {"type": "string"}
 TEXTS = {"type": "array", "items": TEXT}
@@ -51,8 +53,19 @@ GitHubのIssue #{number}の作業を、このリポジトリで行ってくだ�
 - 初めに受け入れ条件を読み、足りないか、矛盾していないかを確かめる。このリポジトリのルールに従って実装し、テストし、今のブランチ{branch}にコミットする。コミットしていない変更を残さない。
 - 無人で動いているので、答える人はいない。質問や、多くのsubagentを使うスキルの提案で、返事を待たない。
 - 要求か受け入れ条件の意味を変える必要があるときや、開発者の判断が必要なときは、作業をやめて、outcomeをneeds_decisionにし、questionsに質問を書く。
-- ghとpushは使えない。PRの題名と本文はpull_requestに、対象外で見つけた課題はfollow_upsに、確かめていないことと理由はunverifiedに書く。
+- ghとpushは使えない。PRの題名と本文はpull_requestに、確かめていないことと理由はunverifiedに書く。
+- 対象外で見つけた課題はfollow_upsに書く。bodyは、このリポジトリのIssueのフォーム(.github/ISSUE_TEMPLATE)があれば、その項目を見出しにする。
 """
+AGAIN = """
+この作業は続きです。前の実行の変更が、このブランチに残っていることがあります。先に`git log`と`git status`で確かめてください。
+既定のブランチの最新は`origin/{default}`です。競合するときは、取り込んで直してください。コミット済みの履歴は書き換えないでください。
+"""
+REVIEW = """
+このブランチには、レビュー中のPRがあります。許可した人のレビューは{folder}/review.mdにあります。指摘に対応するコミットを加えてください。
+"""
+GO_ON = "作業が途中で中断しました。続きから進めてください。指示と報告の形式は、前と同じです。\n"
+TRANSIENT_ERRORS = ("overloaded_error", "api_error")
+AUTH_ERRORS = ("authentication_error", "permission_error", "billing_error")
 
 
 class IsolationError(Exception):
@@ -70,10 +83,24 @@ class End:
 
 @dataclass(frozen=True)
 class Outcome:
-    state: State
+    """What a Worker left. Without a kind, there are changes to verify."""
+
+    kind: Kind | None
     reason: str
     result: dict = field(default_factory=dict)  # what to keep about the run
     usage: dict = field(default_factory=dict)
+    until: int | None = None  # when the limit of Claude ends, if that is known
+
+
+@dataclass(frozen=True)
+class Check:
+    """The result of one command that verifies the changes."""
+
+    name: str
+    result: str  # one of the three below
+    detail: str = ""
+
+    PASSED, SKIPPED, FAILED = "成功", "未確認", "失敗"
 
 
 def search_path():
@@ -120,6 +147,11 @@ class Workers:
 
     def logs(self, run):
         return self.state / "logs" / str(run.issue) / str(run.id)
+
+    def check_logs(self, run, place, check):
+        """The folder for one verification command. After a change of the configuration it is another one."""
+        words = json.dumps([check.name, check.command, check.not_run])
+        return self.logs(run) / f"verify-{place}-{hashlib.sha256(words.encode()).hexdigest()[:8]}"
 
     def socket_folder(self, number):
         """The TMPDIR of srt. The path of a Unix socket has at most 107 characters, so this one is short."""
@@ -223,26 +255,45 @@ class Workers:
                  "--permission-prompts", "none", "--output-format", "stream-json", "--verbose", *args]  # fmt: skip
         return f'exec {shlex.join(words)} -p "$(cat {shlex.quote(str(prompt))})" < /dev/null'
 
-    def launch(self, run, work):
-        """Start the Worker of a run as a systemd unit, and return at once."""
-        logs, folder, limits = self.logs(run), self.input(run.issue), self.config.limits
+    def launch(self, run, work, session=None):
+        """Start the Worker of a run as a systemd unit, and return at once. With a session, go on with that one."""
+        folder = self.input(run.issue)
+        go_on = ("--resume", session) if session else ()
+        claude = self.claude(folder / "prompt.txt", *go_on, "--json-schema", json.dumps(REPORT_SCHEMA))
+        news, repo = folder / NEWS, shlex.quote(str(work / "repo"))
+        fetch = f"if [ -e {news} ]; then git fetch --quiet {news} '+refs/heads/*:refs/remotes/origin/*' || exit 1; fi"
+        self._start(self.logs(run), run.issue, self.command(run.issue, work, f"cd {repo} && {fetch}\n{claude}"), work)
+
+    def launch_check(self, run, work, place, check):
+        """Start one verification command, with the same limits as a Worker but without any credentials."""
+        inside = f"cd {shlex.quote(str(work / 'repo'))} && exec bash -c {shlex.quote(check.command)} 2>&1 < /dev/null"
+        self._start(self.check_logs(run, place, check), run.issue, self.command(run.issue, work, inside, with_token=False), work)
+
+    def inside(self, number, work, text):
+        """Run a short shell command in the sandbox. Return its output, or None when it fails."""
+        command = self.command(number, work, f"set -o pipefail; {text}", with_token=False)
+        try:
+            done = subprocess.run(command, cwd=work, stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            return None
+        return None if done.returncode else done.stdout
+
+    def _start(self, logs, number, command, work):
         logs.mkdir(mode=0o700, parents=True, exist_ok=True)
-        claude = self.claude(folder / "prompt.txt", "--json-schema", json.dumps(REPORT_SCHEMA))
-        inside = f"cd {shlex.quote(str(work / 'repo'))} && {claude}"
+        limits = self.config.limits
         properties = {
             "WorkingDirectory": work, "RuntimeMaxSec": limits.task_minutes * 60, "TimeoutStopSec": STOP_SECONDS,
             "MemoryMax": f"{limits.memory_gb}G", "MemorySwapMax": 0, "OOMPolicy": "stop",
-            "StandardOutput": f"file:{logs / 'output.jsonl'}", "StandardError": f"file:{logs / 'error.txt'}",
+            "StandardOutput": "null", "StandardError": f"file:{logs / 'unit.txt'}",
             "ExecStopPost": f'/bin/sh "{HERE / "end.sh"}" "{logs / "end"}"',
         }  # fmt: skip
-        self._start(self.unit(run.issue), properties, self.command(run.issue, work, inside))
-
-    def _start(self, unit, properties, command):
-        words = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}"]
+        words = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={self.unit(number)}"]
         words += [f"--property={name}={value}" for name, value in properties.items()]
+        # -I: the working folder belongs to the Worker, so Python must not load modules from it.
+        words += [sys.executable, "-I", str(HERE / "record.py"), str(logs), json.dumps(self.config.secret_rules)]
         done = subprocess.run([*words, *command], capture_output=True, text=True, timeout=60)
         if done.returncode:
-            raise OSError(f"Workerを起動できません: {done.stderr.strip()[-300:]}")
+            raise OSError(f"systemdで起動できません: {done.stderr.strip()[-300:]}")
 
     def stop(self, number):
         """Ask systemd to stop a Worker. It gets 30 seconds, then all of its programs are killed."""
@@ -258,17 +309,47 @@ class Workers:
         """Return the Outcome of a run, or None while it is running."""
         if self.running(run.issue):
             return None
-        try:
-            result, code, status = (self.logs(run) / "end").read_text(encoding="utf-8").split()
-        except (OSError, ValueError):
-            return Outcome(State.UNKNOWN, "結果を残さずに消えた。作業領域とログを確かめる")
-        return read_outcome(End(result, code, status), self.logs(run) / "output.jsonl", self.config.limits)
+        end = read_end(self.logs(run))
+        if not end:
+            return Outcome(Kind.LOST, "結果を残さずに消えた")
+        return read_outcome(end, self.logs(run) / "output", self.config.limits)
+
+    def check(self, run, place, check):
+        """Return the Check of a verification command that has ended, or None when there is no result."""
+        logs = self.check_logs(run, place, check)
+        end = read_end(logs)
+        if not end:
+            return None
+        if end.result != "success":
+            why = {"timeout": "時間切れ", "oom-kill": "メモリ不足"}.get(end.result, f"終了コード{end.status}")
+            return Check(check.name, Check.FAILED, why)
+        if check.not_run:
+            with open(logs / "output", encoding="utf-8", errors="replace") as lines:
+                if any(check.not_run in line for line in lines):
+                    return Check(check.name, Check.SKIPPED, f"出力に`{check.not_run}`がある")
+        return Check(check.name, Check.PASSED)
+
+
+def read_end(logs):
+    try:
+        return End(*(logs / "end").read_text(encoding="utf-8").split())
+    except (OSError, TypeError):
+        return None
 
 
 def valid_report(report):
     if not isinstance(report, dict) or report.get("outcome") not in ("done", "needs_decision", "failed"):
         return False
-    return isinstance(report.get("summary"), str) and isinstance(report.get("questions"), list)
+    pull = report.get("pull_request")
+    if pull is not None and not (isinstance(pull, dict) and isinstance(pull.get("title"), str) and isinstance(pull.get("body"), str)):
+        return False
+    found = report.get("follow_ups")
+    if not isinstance(found, list) or not all(
+        isinstance(item, dict) and all(isinstance(item.get(name), str) for name in ("type", "title", "body")) for item in found
+    ):
+        return False
+    lists = all(isinstance(report.get(name), list) for name in ("questions", "unverified"))
+    return isinstance(report.get("summary"), str) and lists
 
 
 def read_events(path):
@@ -293,33 +374,43 @@ def read_usage(event):
 
 
 def read_outcome(end, output, limits):
-    """Turn the end of a unit and its output into the next state. Does not trust the output to be complete."""
-    last, usage = None, {}
+    """Turn the end of a unit and its output into the next step. Does not trust the output to be complete."""
+    last, usage, session, until = {}, {}, None, None
     if output.exists():
         for event in read_events(output):
+            session = event.get("session_id") or session
             if event.get("type") == "rate_limit_event":
                 usage |= read_usage(event)
+                info = event.get("rate_limit_info") or {}
+                until = info.get("resetsAt") if info.get("status") == "rejected" else None
             elif event.get("type") == "result":
                 last = event
-    last = last or {}
     report = last.get("structured_output")
     kept = {"report": report, "seconds": last.get("duration_ms") and last["duration_ms"] / 1000,
             "tokens": last.get("usage"), "dollars": last.get("total_cost_usd"),
-            "denied": len(last.get("permission_denials") or [])}  # fmt: skip
+            "denied": len(last.get("permission_denials") or []), "session": session}  # fmt: skip
 
-    def outcome(state, reason=""):
-        return Outcome(state, reason, kept, usage)
+    def outcome(kind, reason="", until=None):
+        return Outcome(kind, reason, kept, usage, until)
 
     if end.result == "timeout":
-        return outcome(State.FAILED, f"時間切れ({limits.task_minutes}分)")
+        return outcome(Kind.TIME, f"{limits.task_minutes}分")
     if end.result == "oom-kill":
-        return outcome(State.FAILED, f"メモリ不足({limits.memory_gb} GB)")
+        return outcome(Kind.MEMORY, f"{limits.memory_gb} GB")
     if last.get("is_error") or end.result != "success" or not last:
-        return outcome(State.FAILED, f"Claude Codeのエラー: {str(last.get('result') or end.result)[:300]}")
+        text = f"Claude Codeのエラー: {str(last.get('result') or end.result)[:300]}"
+        error, status = last.get("api_error_type"), last.get("api_error_status")
+        if error == "rate_limit_error" or status == 429:
+            return outcome(Kind.LIMIT, text, until)
+        if error in AUTH_ERRORS or status in (401, 403):
+            return outcome(Kind.AUTH, text)
+        if error in TRANSIENT_ERRORS or (isinstance(status, int) and status >= 500):
+            return outcome(Kind.TRANSIENT, text)
+        return outcome(Kind.OTHER, text)
     if not valid_report(report):
-        return outcome(State.FAILED, "報告の形式が違う")
+        return outcome(Kind.OTHER, "報告の形式が違う")
     if report["outcome"] == "needs_decision":
-        return outcome(State.DECISION, " / ".join(map(str, report["questions"])) or report["summary"])
+        return outcome(Kind.QUESTION, "\n".join(map(str, report["questions"])) or report["summary"])
     if report["outcome"] == "failed":
-        return outcome(State.FAILED, report["summary"])
-    return outcome(State.VERIFYING)
+        return outcome(Kind.REPORTED, report["summary"])
+    return outcome(None)

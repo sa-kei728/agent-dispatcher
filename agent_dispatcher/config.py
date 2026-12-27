@@ -72,6 +72,16 @@ def setting(check, default=MISSING):
     return field(default=default, metadata={"check": check})
 
 
+def pattern(value):
+    try:
+        found = re.compile(text()(value)).search("")
+    except re.error as error:
+        raise ValueError(f"{value}: 正規表現として読めません: {error}") from None
+    if found:
+        raise ValueError(f"{value}: 空の文字列にも一致するので、使えません")
+    return value
+
+
 HOST = text(r"(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}", "example.comか*.example.comの形のホスト名")
 
 
@@ -110,11 +120,18 @@ class Config:
     acceptance_headings: dict[str, str] = setting(
         headings, {"Feature": "Acceptance Criteria", "Bug": "期待した動作", "Task": "完了の条件"}
     )
+    secret_patterns: tuple[str, ...] = setting(listed(pattern), ())
     github_token_file: Path = setting(private_path, CONFIG_DIR / "github-token")
     claude_token_file: Path = setting(private_path, CONFIG_DIR / "claude-token")
     limits: Limits = field(default_factory=Limits)
     sandbox: Sandbox = field(default_factory=Sandbox)
     verify: tuple[Verify, ...] = ()
+
+    @property
+    def secret_rules(self):
+        """The arguments of redact.Rules, as JSON can hold them. The tokens stay in their files."""
+        files = [str(self.github_token_file), str(self.claude_token_file)]
+        return {"token_files": files, "patterns": list(self.secret_patterns)}
 
     @property
     def state_dir(self):

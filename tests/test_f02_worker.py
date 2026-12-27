@@ -24,13 +24,14 @@ class WorkerTest(SandboxTest):
         self.work_until_ended(1, 2, 3)
         for number, text in ((1, "one"), (2, "two")):
             repo = self.state / "work" / str(number) / "repo"
+            self.assertIn("コミットしていない変更が1件残っている: draft.txt", self.tasks()[number]["reason"])
             self.assertEqual((repo / "a.txt").read_text(encoding="utf-8"), f"{text}\n")
             self.assertEqual(self.git("branch", "--show-current", cwd=repo).strip(), f"agent/issue-{number}")
             self.assertEqual(self.output(number, "shell")["stdout"].strip(), "2")
         self.assertEqual((self.origin / "a.txt").read_text(encoding="utf-8"), "a\n")
         self.assertEqual(self.git("branch", "--format=%(refname:short)").split(), ["main"])
         tasks = self.tasks()
-        self.assertEqual([tasks[n]["state"] for n in (1, 2, 3)], ["検証中", "検証中", "判断待ち"])
+        self.assertEqual([tasks[n]["state"] for n in (1, 2, 3)], ["失敗", "失敗", "判断待ち"])
         self.assertEqual(tasks[3]["reason"], "どちらにしますか")
         self.assertIn("1秒、215トークン、推定0.50ドル", self.command("status", "1")[1])
         self.assertIn("1秒、不明、推定不明", self.command("status", "2")[1])
@@ -51,7 +52,7 @@ class WorkerTest(SandboxTest):
     def test_f01_5_a_crash_between_the_record_and_the_start(self):
         issue = self.github.add(1)
         store = Store(self.state / "state.db")
-        store.start(1, datetime.fromisoformat(issue["labeled"][0]["createdAt"]), datetime.now(UTC))
+        store.start(1, "題名1", datetime.fromisoformat(issue["labeled"][0]["createdAt"]), datetime.now(UTC))
         store.close()
         self.once()
         self.once()
@@ -92,7 +93,7 @@ class WorkerTest(SandboxTest):
         self.assertTrue(self.is_active(2))
         self.wait_for(lambda: not self.is_active(2))
         self.once()
-        self.assertEqual([self.tasks()[n]["state"] for n in (1, 2)], ["停止", "検証中"])
+        self.assertEqual([self.tasks()[n]["state"] for n in (1, 2)], ["停止", "レビュー待ち"])
         self.assertTrue((self.state / "work/1/repo/draft.txt").exists())
         self.assertEqual(self.command("cancel", "1")[0], 1)
 
@@ -118,8 +119,8 @@ class LimitTest(SandboxTest):
         self.assertTrue(self.is_active(2))
         self.wait_for(lambda: not self.is_active(2))
         self.once()
-        self.assertEqual([self.tasks()[n]["state"] for n in (1, 2)], ["失敗", "検証中"])
-        self.assertEqual(self.tasks()[1]["reason"], "メモリ不足(1 GB)")
+        self.assertEqual([self.tasks()[n]["state"] for n in (1, 2)], ["失敗", "レビュー待ち"])
+        self.assertEqual(self.tasks()[1]["reason"], "1 GB")
         self.assertTrue(subprocess.run(["pgrep", "-f", "sleep 98771"], capture_output=True).returncode)
 
     def test_f02_6_time(self):
@@ -129,7 +130,7 @@ class LimitTest(SandboxTest):
         self.wait_for(lambda: self.calls(1))
         self.wait_for(lambda: not self.is_active(1), 95)
         self.once()
-        self.assertEqual((self.tasks()[1]["state"], self.tasks()[1]["reason"]), ("失敗", "時間切れ(1分)"))
+        self.assertEqual((self.tasks()[1]["state"], self.tasks()[1]["reason"]), ("失敗", "1分"))
         self.assertTrue(subprocess.run(["pgrep", "-f", "sleep 98772"], capture_output=True).returncode)
         repo = self.state / "work/1/repo"
         self.assertTrue((repo / "draft.txt").exists())  # F02-8

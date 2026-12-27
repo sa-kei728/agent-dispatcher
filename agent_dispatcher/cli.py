@@ -14,7 +14,7 @@ from agent_dispatcher import config as configuration
 from agent_dispatcher.github import API, GitHub, GitHubError
 from agent_dispatcher.loop import Dispatcher, Lock, say
 from agent_dispatcher.store import Store, StoreError
-from agent_dispatcher.tasks import make_plan
+from agent_dispatcher.tasks import READY, make_plan
 from agent_dispatcher.worker import IsolationError, Workers, program, read_events, version
 from agent_dispatcher.workspace import Workspaces
 
@@ -61,7 +61,7 @@ def plan_command(config, args):
     with opened(config, read_only=True) as store:
         plan = make_plan(
             connect(config).snapshot(), store.records(), config, datetime.now(UTC),
-            store.start_times(), store.fact("usage", {}), store.fact("paused", False),
+            store.start_times(), store.fact("usage", {}), store.fact("paused", False), store.fact("hold"),
         )  # fmt: skip
     if args.json:
 
@@ -200,6 +200,8 @@ def stop_command(config, args):
 def pause_command(config, args):
     with opened(config) as store:
         store.set_fact("paused", args.command == "pause")
+        if args.command == "resume":
+            store.set_fact("hold", None)  # the limit or the login of Claude, which the developer has looked at
     print("新しいタスクの開始を止めました" if args.command == "pause" else "新しいタスクの開始を再開しました")
     return 0
 
@@ -209,6 +211,23 @@ def cancel_command(config, args):
         if not Dispatcher.request_stop(store, Workers(config), args.number):
             raise StoreError(f"#{args.number}のWorkerは動いていません")
     print(f"#{args.number}のWorkerを止めます。変更は{config.state_dir / 'work' / str(args.number)}に残ります")
+    return 0
+
+
+def retry_command(config, args):
+    with opened(config) as store:
+        store.retry(args.number, datetime.now(UTC))
+    print(f"#{args.number}を、次の確認で始めます。Issueに{READY}が付いていて、許可の後に変わっていないことが条件です")
+    return 0
+
+
+def discard_command(config, args):
+    with opened(config) as store:
+        store.discard(args.number)
+    # A Dispatcher that starts the task again at this moment makes a new folder or fails, but never loses work.
+    Workspaces(config, None).remove(args.number)
+    shutil.rmtree(Workers(config).input(args.number), ignore_errors=True)
+    print(f"#{args.number}の作業領域と記録を捨てました。ログと、GitHubのブランチとPRは残ります")
     return 0
 
 
@@ -226,6 +245,20 @@ def describe_run(row):
     }  # fmt: skip
 
 
+def describe_task(config, record, rows):
+    elapsed = None
+    if rows:
+        started, ended = (datetime.fromisoformat(value) if value else None for value in rows[-1][1:3])
+        elapsed = ((ended or datetime.now(UTC)) - started).total_seconds()
+    return {
+        "number": record.issue, "title": record.title, "state": record.state,
+        "kind": record.kind and record.kind.label, "reason": record.reason,
+        "next": record.kind and record.kind.next_step, "wake_at": record.wake_at and record.wake_at.isoformat(),
+        "elapsed": elapsed, "pull": record.pull and f"https://github.com/{config.repository}/pull/{record.pull}",
+        "runs": [describe_run(row) for row in rows],
+    }  # fmt: skip
+
+
 def shown(value, pattern):
     return "不明" if value is None else pattern.format(value)
 
@@ -236,14 +269,11 @@ def status_command(config, args):
         if args.number is not None and args.number not in records:
             raise StoreError(f"#{args.number}の記録はありません")
         chosen = [record for number, record in sorted(records.items()) if args.number in (None, number)]
+        hold = store.fact("hold")
         answer = {
             "repository": config.repository, "running": is_running(config), "paused": store.fact("paused", False),
-            "usage": store.fact("usage", {}),
-            "tasks": [
-                {"number": record.issue, "state": record.state, "reason": record.reason,
-                 "runs": [describe_run(row) for row in store.results(record.issue)]}
-                for record in chosen
-            ],
+            "usage": store.fact("usage", {}), "hold": hold,
+            "tasks": [describe_task(config, record, store.results(record.issue)) for record in chosen],
         }  # fmt: skip
     if args.json:
         show_json(answer)
@@ -253,8 +283,17 @@ def status_command(config, args):
     for name, used in answer["usage"].items():
         until = datetime.fromtimestamp(used["resets_at"]).astimezone()
         print(f"  Claudeの{name}: {used['percent']:.0f}%({until:%m-%d %H:%M}に解除)")
+    if answer["hold"]:
+        print(f"  新しい起動を止めている理由: {answer['hold']['reason']}。直ったら`resume`する")
     for task in answer["tasks"]:
-        print(f"#{task['number']} {task['state']}{': ' if task['reason'] else ''}{task['reason']}")
+        minutes = shown(task["elapsed"] and task["elapsed"] / 60, "{:.0f}分")
+        print(f"#{task['number']} {task['title']}\n  {task['state']}、経過{minutes}、PR: {task['pull'] or 'なし'}")
+        if task["kind"]:
+            print(f"  理由: {task['kind']}")
+        if args.number is not None and task["reason"]:
+            print("\n".join(f"    {line}" for line in task["reason"].splitlines()))
+        if args.number is not None and task["next"]:
+            print(f"  次にできること: {task['next']}")
         for run in task["runs"] if args.number is not None else ():
             print(f"  {run['run']}回目: {run['started_at'][:19]}開始、{shown(run['seconds'], '{:.0f}秒')}、"
                   f"{shown(run['tokens'], '{:,}トークン')}、推定{shown(run['dollars'], '{:.2f}ドル')}")  # fmt: skip
@@ -266,19 +305,35 @@ def logs_command(config, args):
         runs = store.results(args.number)
     if not runs:
         raise StoreError(f"#{args.number}の記録はありません")
-    folder = config.state_dir / "logs" / str(args.number) / str(runs[-1][0])
-    for name in ("error.txt", "output.jsonl"):
-        path = folder / name
+    base = config.state_dir / "logs" / str(args.number)
+    paths = [path for run in runs for path in log_files(base / str(run[0]))]
+    if args.follow:
+        follow(base / str(runs[-1][0]))
+        return 0
+    for path in paths:
         print(f"== {path}")
-        if path.exists():
-            with open(path, encoding="utf-8", errors="replace") as file:
-                shutil.copyfileobj(file, sys.stdout)
-                while args.follow and name == "output.jsonl" and not (folder / "end").exists():
-                    shutil.copyfileobj(file, sys.stdout)
-                    sys.stdout.flush()
-                    time.sleep(0.5)
-                shutil.copyfileobj(file, sys.stdout)
+        with open(path, encoding="utf-8", errors="replace") as file:
+            shutil.copyfileobj(file, sys.stdout)
     return 0
+
+
+def log_files(folder):
+    """Return the files of a run with content: first the Worker, then the verification commands."""
+    folders = [folder, *sorted(folder.glob("verify-*"))]
+    return [path for each in folders for name in ("unit.txt", "error", "output") if (path := each / name).exists() and path.stat().st_size]
+
+
+def follow(folder):
+    """Show the output of a Worker until it ends."""
+    while not (folder / "output").exists() and not (folder / "end").exists():
+        time.sleep(0.5)
+    with open(folder / "output", encoding="utf-8", errors="replace") as file:
+        ended = False
+        while not ended:
+            ended = (folder / "end").exists()  # looked at first, so that nothing after it is missed
+            shutil.copyfileobj(file, sys.stdout)
+            sys.stdout.flush()
+            time.sleep(0 if ended else 0.5)
 
 
 def parser():
@@ -301,10 +356,12 @@ def parser():
     add("resume", pause_command, "新しいタスクの開始を再開する")
     status = add("status", status_command, "全体か、1つのタスクの状態を表示する")
     status.add_argument("number", type=int, nargs="?", help="Issueの番号")
-    logs = add("logs", logs_command, "最後に動いたWorkerのログを表示する")
+    logs = add("logs", logs_command, "Workerと検証コマンドのログを、すべての回について表示する")
     logs.add_argument("number", type=int, help="Issueの番号")
-    logs.add_argument("--follow", action="store_true", help="Workerが終わるまで、続きを表示する")
+    logs.add_argument("--follow", action="store_true", help="最後の回のWorkerのログだけを、終わるまで表示し続ける")
     add("cancel", cancel_command, "1つのWorkerを止める").add_argument("number", type=int, help="Issueの番号")
+    add("retry", retry_command, "失敗、停止、要確認のタスクを、もう一度始められるようにする").add_argument("number", type=int)
+    add("discard", discard_command, "タスクの作業領域と記録を捨てる").add_argument("number", type=int)
     for command in (plan, status):
         command.add_argument("--json", action="store_true", help="JSONで表示する")
     return top

@@ -1,16 +1,22 @@
 """Repeat: look at the Workers, look at GitHub, start what may start."""
 
 import fcntl
+import shutil
+import subprocess
 import sys
 import time
 from datetime import UTC, datetime
 
 from agent_dispatcher.config import ConfigError
 from agent_dispatcher.github import GitHubError
-from agent_dispatcher.store import State
-from agent_dispatcher.tasks import branch_name, make_plan
-from agent_dispatcher.worker import PROMPT, IsolationError
+from agent_dispatcher.publish import Publisher, wait
+from agent_dispatcher.store import Kind, State
+from agent_dispatcher.tasks import READY, branch_name, make_plan
+from agent_dispatcher.worker import AGAIN, GO_ON, NEWS, PROMPT, REVIEW, IsolationError, Outcome
 from agent_dispatcher.workspace import WorkspaceError
+
+
+LOOK_SECONDS = 1  # how often to look at the Workers between two rounds
 
 
 def say(text):
@@ -42,83 +48,181 @@ class Dispatcher:
     def __init__(self, config, store, github, workspaces, workers):
         self.config, self.store, self.github = config, store, github
         self.workspaces, self.workers = workspaces, workers
+        self.publisher = Publisher(config, store, github, workspaces, workers)
 
-    def write_input(self, issue, comments, issues):
+    def write_input(self, issue, record, comments, snapshot, session):
+        """Write the files for a Worker, and return nothing. The Worker can only read them."""
         folder = self.workers.input(issue.number)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        names = {"number": issue.number, "folder": folder, "branch": branch_name(issue.number), "default": snapshot.default_branch}
+        review = self.github.pull(record.pull, self.config.approvers)[1] if record and record.pull else None
         texts = {
             "issue.md": f"# {issue.title}\n\n{issue.body}\n",
-            "comments.md": "\n\n---\n\n".join(comments.texts) or "なし",
+            "comments.md": show_comments(comments),
+            "review.md": show_comments(review) if review else "なし",
             # Titles of other people are not checked by anybody, so they stay out.
-            "issues.md": "\n".join(f"#{i.number} {i.title}" for i in issues if i.author in self.config.approvers) or "なし",
-            "prompt.txt": PROMPT.format(number=issue.number, folder=folder, branch=branch_name(issue.number)),
+            "issues.md": "\n".join(f"#{i.number} {i.title}" for i in snapshot.issues if i.author in self.config.approvers) or "なし",
+            "prompt.txt": GO_ON if session else "".join([PROMPT, AGAIN if record else "", REVIEW if review else ""]).format(**names),
         }
-        if comments.others:
-            texts["comments.md"] += f"\n\n(許可者ではない人のコメントが{comments.others}件ある。内容は渡していない)"
         for name, text in texts.items():
             (folder / name).write_text(text, encoding="utf-8")
 
     def start(self, issue, snapshot):
         """Start one task. The state is saved first, so a crash never leads to a second Worker."""
-        comments = self.github.comments(issue.number, self.config.approvers)
-        run = self.store.start(issue.number, issue.approval.at, datetime.now(UTC))
+        number = issue.number
+        record, before = self.store.records().get(number), self.store.last_run(number)
+        comments = self.github.comments(number, self.config.approvers)
+        # A task that was interrupted goes on in the same session. Others start with what the developer wrote since then.
+        interrupted = record and record.state in (State.RUNNING, State.LIMITED)
+        session = before.result.get("session") if interrupted and before else None
+        run = self.store.start(number, issue.title, issue.approval.at, datetime.now(UTC))
         try:
-            work = self.workspaces.prepare(issue.number, snapshot.default_branch)
-            self.write_input(issue, comments, snapshot.issues)
-            self.workers.probe(issue.number, work)
-            self.workers.launch(run, work)
-        except (WorkspaceError, IsolationError, ConfigError, OSError) as error:
-            self.store.finish(run, State.FAILED, str(error), datetime.now(UTC), {})
-            say(f"#{issue.number} 失敗: {error}")
+            news = self.workers.input(number) / NEWS
+            news.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            work = self.workspaces.prepare(number, snapshot.default_branch, snapshot.branches, news)
+            self.write_input(issue, record, comments, snapshot, session)
+            self.workers.probe(number, work)
+            self.workers.launch(run, work, session)
+        except (WorkspaceError, GitHubError) as error:
+            self.finish(run, Outcome(Kind.TRANSIENT if error.transient else Kind.OTHER, str(error), {"session": session}))
+        except (IsolationError, ConfigError, OSError) as error:
+            self.finish(run, Outcome(Kind.OTHER, str(error)))
         else:
-            say(f"#{issue.number} 開始: {issue.title}")
+            say(f"#{number} 開始: {issue.title}")
+
+    def finish(self, run, outcome):
+        """Move a task to where the end of its Worker leads."""
+        now, record = datetime.now(UTC), self.store.records()[run.issue]
+        kind, reason, state, wake_at, attempts = outcome.kind, outcome.reason, None, None, 0
+        stopped = self.store.fact(f"stop {run.id}")
+        if stopped:
+            kind, reason = Kind[stopped], ""
+        if kind is None:
+            state = State.VERIFYING
+        elif kind is Kind.TRANSIENT and record.attempts < self.config.limits.retries:
+            state, wake_at, attempts = State.RUNNING, wait(record.attempts), record.attempts + 1
+        elif kind is Kind.LIMIT:
+            wake_at = datetime.fromtimestamp(outcome.until, UTC) if outcome.until else now
+        if kind in (Kind.LIMIT, Kind.AUTH):
+            self.store.set_fact("hold", {"reason": kind.label, "until": outcome.until})
+        if outcome.usage:
+            self.store.set_fact("usage", self.store.fact("usage", {}) | outcome.usage)
+        self.store.finish(run, now, outcome.result, state or kind.state, kind, reason, wake_at, attempts)
 
     def collect(self):
-        """Move the tasks of ended Workers to their next state."""
+        """Go on with everything that does not need GitHub. Return whether a task changed its state."""
+        before = self.states()
         for run in self.store.open_runs():
             outcome = self.workers.poll(run)
-            if not outcome:
+            if outcome:
+                self.finish(run, outcome)
+        for record in self.store.records().values():
+            if record.state is State.VERIFYING:
+                self.guarded(record, self.publisher.verify, record)
+        return self.report(before)
+
+    def guarded(self, record, action, *args):
+        """One broken task must not stop the others."""
+        try:
+            action(*args)
+        except (WorkspaceError, ConfigError, OSError, subprocess.SubprocessError) as error:
+            self.store.end(record.issue, Kind.OTHER, str(error))
+
+    def states(self):
+        return {number: (record.state, record.reason) for number, record in self.store.records().items()}
+
+    def report(self, before):
+        """Print the tasks that changed."""
+        changed = [(number, *now) for number, now in self.states().items() if before.get(number) != now]
+        for number, state, reason in changed:
+            say(f"#{number} {state}{': ' if reason else ''}{reason}")
+        return bool(changed)
+
+    def reflect(self, snapshot):
+        """Take over what the developer did on GitHub: merged, closed, or took the approval back."""
+        approved = {issue.number for issue in snapshot.issues if READY in issue.labels}
+        for record in self.store.records().values():
+            number = record.issue
+            if record.state in (State.RUNNING, State.VERIFYING, State.LIMITED):
+                if number not in approved:
+                    self.request_stop(self.store, self.workers, number, Kind.REVOKED)
+            elif record.state in (State.PUBLISHING, State.DONE) or not record.pull or record.pull in snapshot.pulls:
                 continue
-            state, reason = outcome.state, outcome.reason
-            if self.store.fact(f"stop {run.id}"):
-                state, reason = State.STOPPED, "停止の操作"
-            if outcome.usage:
-                self.store.set_fact("usage", self.store.fact("usage", {}) | outcome.usage)
-            self.store.finish(run, state, reason, datetime.now(UTC), outcome.result)
-            say(f"#{run.issue} {state}{': ' if reason else ''}{reason}")
+            else:
+                state, _ = self.github.pull(record.pull, ())
+                if state == "OPEN":
+                    continue
+                self.workspaces.remove(number)
+                shutil.rmtree(self.workers.input(number), ignore_errors=True)
+                if state == "MERGED":
+                    self.store.move(number, State.DONE)
+                elif record.state is not State.STOPPED:
+                    self.store.end(number, Kind.CLOSED)
+                self.store.set_pull(number, record.pull if state == "MERGED" else None)
 
     def round(self):
         """Do everything once. Without a complete answer from GitHub, nothing new starts."""
         self.collect()
-        if self.store.fact("stopping"):
-            return
+        before = self.states()
         try:
             snapshot = self.github.snapshot()
-            plan = make_plan(snapshot, self.store.records(), self.config, datetime.now(UTC), self.store.start_times(),
-                             self.store.fact("usage", {}), self.store.fact("paused", False))  # fmt: skip
-            for issue in plan.start:
-                self.start(issue, snapshot)
+            self.reflect(snapshot)
+            for record in self.store.records().values():
+                if record.state is State.PUBLISHING:
+                    self.guarded(record, self.publisher.publish, record, snapshot)
+            if not self.store.fact("stopping"):
+                self.start_new(snapshot)
+            for record in self.store.records().values():
+                if record.notice:
+                    self.publisher.notify(record)
         except GitHubError as error:
-            say(f"新しいタスクを始めません: {error}")
+            say(f"GitHubの確認を途中でやめました。次の確認でやり直します: {error}")
+        self.report(before)
+
+    def start_new(self, snapshot):
+        plan = make_plan(snapshot, self.store.records(), self.config, datetime.now(UTC), self.store.start_times(),
+                         self.store.fact("usage", {}), self.store.fact("paused", False), self.store.fact("hold"))  # fmt: skip
+        for issue, kind, text in plan.blocked:
+            self.store.refuse(issue.number, issue.title, issue.approval.at, kind, text)
+        for issue in plan.start:
+            self.start(issue, snapshot)
+
+    def at_work(self):
+        return any(record.state in (State.RUNNING, State.VERIFYING) and record.active for record in self.store.records().values())
 
     def run(self, once=False):
         """Repeat until somebody asks to stop and no Worker is left."""
         self.store.set_fact("stopping", False)
         while True:
             self.round()
-            deadline = time.monotonic() + self.config.limits.check_seconds
-            while not once and time.monotonic() < deadline and not self.store.fact("stopping"):
-                time.sleep(0.5)
-            if once or (self.store.fact("stopping") and not self.store.open_runs()):
+            if once or (self.store.fact("stopping") and not self.at_work()):
                 return
-            if self.store.fact("stopping"):
-                time.sleep(0.5)
+            deadline = time.monotonic() + self.config.limits.check_seconds
+            while time.monotonic() < deadline:
+                time.sleep(LOOK_SECONDS)
+                # A place became free, or something can be published. No need to wait for the next round.
+                if self.collect() or (self.store.fact("stopping") and not self.at_work()):
+                    break
 
     @staticmethod
-    def request_stop(store, workers, number=None):
-        """Stop the Worker of one task, or of all tasks. Return the numbers."""
-        found = [run for run in store.open_runs() if number in (None, run.issue)]
-        for run in found:
-            store.set_fact(f"stop {run.id}", True)
-            workers.stop(run.issue)
-        return [run.issue for run in found]
+    def request_stop(store, workers, number=None, kind=Kind.CANCELLED):
+        """Stop one task, or all tasks. Return the numbers."""
+        found = [
+            record for record in store.records().values()
+            if (record.active if number is None else record.issue == number)
+            and record.state in (State.RUNNING, State.VERIFYING, State.LIMITED)
+        ]  # fmt: skip
+        for record in found:
+            if record.wake_at:  # nothing runs, it only waits
+                store.end(record.issue, kind)
+            else:
+                store.set_fact(f"stop {store.last_run(record.issue).id}", kind.name)
+                workers.stop(record.issue)
+        return [record.issue for record in found]
+
+
+def show_comments(comments):
+    text = "\n\n---\n\n".join(comments.texts) or "なし"
+    if comments.others:
+        text += f"\n\n(許可者ではない人のコメントが{comments.others}件ある。内容は渡していない)"
+    return text

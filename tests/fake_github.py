@@ -1,13 +1,16 @@
-"""A GitHub API on this computer that knows one repository. It answers the queries of github.py and records every request."""
+"""A GitHub API on this computer that knows one repository. It answers the queries of github.py, does its writes, and records
+every request. The branches are those of a git repository on this computer, when origin names one."""
 
 import json
 import os
+import subprocess
 import threading
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPOSITORY = f"owner/target-{os.getpid()}"  # systemd units of two test runs must not have the same name
 TOKEN = "fake-github-token"
+VIEWER = "boss"  # the token belongs to the developer
 CRITERIA = "### Acceptance Criteria\n\n- [ ] 動く\n"
 
 
@@ -17,9 +20,10 @@ def connection(nodes):
 
 class FakeGitHub:
     def __init__(self):
-        self.issues, self.branches, self.pulls, self.requests = {}, [], [], []
+        self.issues, self.branches, self.pulls, self.requests, self.origin = {}, [], [], [], None
         self.clock = datetime.now(UTC).replace(microsecond=0) - timedelta(days=2)
         self.change_answer = lambda answer: answer
+        self.status = None  # an HTTP status that every request gets
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -27,7 +31,11 @@ class FakeGitHub:
                 request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 fake.requests.append(request)
                 known = self.headers["Authorization"] == f"Bearer {TOKEN}"
-                answer = fake.change_answer(fake.answer(request["variables"])) if known else None
+                if fake.status:
+                    self.send_response(fake.status)
+                    self.end_headers()
+                    return
+                answer = fake.change_answer(fake.answer(request["query"], request["variables"])) if known else None
                 self.send_response(200 if known else 401)
                 self.end_headers()
                 self.wfile.write(answer if isinstance(answer, bytes) else json.dumps(answer).encode())
@@ -90,28 +98,85 @@ class FakeGitHub:
         }  # fmt: skip
 
     def comment(self, number, body, by="boss", editor=None):
-        self.issues[number]["comments"].append({
-            "body": body, "createdAt": self.tick(), "author": {"login": by}, "editor": {"login": editor} if editor else None,
-        })  # fmt: skip
+        self.issues[number]["comments"].append(self.text(body, by, editor))
 
-    def answer(self, variables):
-        if "number" in variables:
-            found, first = self.issues[variables["number"]]["comments"], int(variables["after"] or 0)
-            page = {"pageInfo": {"hasNextPage": first + 100 < len(found), "endCursor": str(first + 100)},
-                    "nodes": found[first : first + 100]}  # fmt: skip
-            return {"data": {"repository": {"issue": {"comments": page}}}}
-        if f"{variables['owner']}/{variables['name']}" != REPOSITORY:
-            return {"data": {"repository": None}, "errors": [{"message": "Could not resolve to a Repository"}]}
-        found = [issue for issue in self.issues.values() if issue["state"] == "OPEN"]
-        first = int(variables["after"] or 0)
-        page = {
+    def text(self, body, by="boss", editor=None):
+        return {"body": body, "createdAt": self.tick(), "author": {"login": by}, "viewerDidAuthor": by == VIEWER,
+                "editor": {"login": editor} if editor else None}  # fmt: skip
+
+    def add_pull(self, head, state="OPEN", fork=False, body="", title="", base="main"):
+        pull = {"number": 100 + len(self.pulls), "head": head, "state": state, "fork": fork, "title": title, "body": body,
+                "base": base, "reviews": [], "comments": [], "threads": []}  # fmt: skip
+        self.pulls.append(pull)
+        return pull
+
+    def pull_node(self, pull):
+        return {"id": f"pull-{pull['number']}", "number": pull["number"], "body": pull["body"], "state": pull["state"],
+                "headRefName": pull["head"], "isCrossRepository": pull["fork"]}  # fmt: skip
+
+    def agent_branches(self):
+        if not self.origin:
+            return self.branches
+        command = ["git", "-C", self.origin, "for-each-ref", "--format=%(refname:short)", "refs/heads/agent"]
+        return subprocess.run(command, check=True, capture_output=True, text=True).stdout.split()
+
+    @staticmethod
+    def page(found, variables, size, make=lambda item: item):
+        first = int(variables.get("after") or 0)
+        return {
             "totalCount": len(found),
-            "pageInfo": {"hasNextPage": first + 50 < len(found), "endCursor": str(first + 50)},
-            "nodes": [self.node(issue) for issue in found[first : first + 50]],
+            "pageInfo": {"hasNextPage": first + size < len(found), "endCursor": str(first + size)},
+            "nodes": [make(item) for item in found[first : first + size]],
         }
-        return {"data": {"repository": {
-            "defaultBranchRef": {"name": "main"},
-            "refs": connection([{"name": name.removeprefix("agent/")} for name in self.branches]),
-            "pullRequests": connection(self.pulls),
-            "issues": page,
-        }}}  # fmt: skip
+
+    def answer(self, query, variables):
+        if query.lstrip().startswith("mutation"):
+            return self.write(query, variables["input"])
+        if f"{variables['owner']}/{variables['name']}" != REPOSITORY:
+            return {"data": {"repository": None}, "errors": [{"type": "NOT_FOUND", "message": "Could not resolve to a Repository"}]}
+        opened = [issue for issue in self.issues.values() if issue["state"] == "OPEN"]
+        if "pullRequest(number" in query:
+            pull = next(pull for pull in self.pulls if pull["number"] == variables["number"])
+            threads = [thread | {"comments": connection(thread["comments"])} for thread in pull["threads"]]
+            found = {"pullRequest": {"state": pull["state"], "reviewThreads": self.page(threads, variables, 100),
+                                     "reviews": connection(pull["reviews"]), "comments": connection(pull["comments"])}}  # fmt: skip
+        elif "headRefName: $head" in query:
+            pulls = [self.pull_node(pull) for pull in self.pulls if pull["head"] == variables["head"] and pull["state"] == "OPEN"]
+            found = {"id": "repository", "pullRequests": connection(pulls),
+                     "issueTypes": {"nodes": [{"id": f"type-{name}", "name": name} for name in ("Bug", "Feature", "Task")]}}  # fmt: skip
+        elif "comments(" in query:
+            found = {"issue": {"comments": self.page(self.issues[variables["number"]]["comments"], variables, 100)}}
+        elif "issue(number" in query:
+            found = {"issue": {"id": f"issue-{variables['number']}"}}
+        elif "nodes { title }" in query:
+            found = {"issues": self.page([{"title": issue["title"]} for issue in opened], variables, 100)}
+        else:
+            found = {
+                "defaultBranchRef": {"name": "main"},
+                "refs": connection([{"name": name.removeprefix("agent/")} for name in self.agent_branches()]),
+                "pullRequests": connection([self.pull_node(pull) for pull in self.pulls if pull["state"] == "OPEN"]),
+                "issues": self.page(opened, variables, 50, self.node),
+            }
+        return {"data": {"repository": found}}
+
+    def write(self, query, values):
+        if "createPullRequest(" in query:
+            if values["headRefName"] not in self.agent_branches():
+                return {"data": None, "errors": [{"type": "UNPROCESSABLE", "message": "Head ref must be a branch"}]}
+            if any(pull["head"] == values["headRefName"] and pull["state"] == "OPEN" for pull in self.pulls):
+                return {"data": None, "errors": [{"type": "UNPROCESSABLE", "message": "A pull request already exists"}]}
+            pull = self.add_pull(values["headRefName"], body=values["body"], title=values["title"], base=values["baseRefName"])
+            return {"data": {"createPullRequest": {"pullRequest": {"number": pull["number"]}}}}
+        if "updatePullRequest(" in query:
+            pull = next(pull for pull in self.pulls if f"pull-{pull['number']}" == values["pullRequestId"])
+            pull["body"] = values["body"]
+            return {"data": {"updatePullRequest": {"pullRequest": {"number": pull["number"]}}}}
+        if "addComment(" in query:
+            self.comment(int(values["subjectId"].removeprefix("issue-")), values["body"], by=VIEWER)
+            return {"data": {"addComment": {"subject": {"id": values["subjectId"]}}}}
+        if "createIssue(" in query:
+            number = max(self.issues, default=0) + 1
+            kind = values.get("issueTypeId", "").removeprefix("type-") or None
+            self.add(number, title=values["title"], body=values["body"], type=kind, ready_by=None)
+            return {"data": {"createIssue": {"issue": {"number": number}}}}
+        raise AssertionError(f"unknown write: {query}")
