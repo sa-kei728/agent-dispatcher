@@ -23,12 +23,11 @@ Phase 0(実現性の確認)、Phase 2(最小構成)、Phase 3(自律的な連続
 
 ## 次の一手
 
-Phase 4(最初の適用)の準備中です。runtime-inspector-for-zephyrの設定`zephyr.toml`を開発PCに置き、2026-12-28に`check`がすべて通り、`plan`が「始めるタスクはない」と答えることを確かめました。対象リポジトリはまだ変えていません。その後、設定を専用のトークンのファイル`github-token-zephyr`に切り替えたので、それを置くまで`check`のGitHubの項目はNGになります。
+Phase 4(最初の適用)の準備中です。runtime-inspector-for-zephyrに、ラベル3種類と最初のIssue 3件([#104](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/104)、[#105](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/105)、[#106](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/106))を作り、開発者の許可を受けて`agent:ready`を付けました。まだ動かしていません。開発PCの設定`zephyr.toml`は、専用のトークンのファイル`github-token-zephyr`を使います。それを置くまで、`check`のGitHubの項目はNGになります。
 
 1. runtime-inspector-for-zephyrだけのGitHubトークンを作り、`github-token-zephyr`に置く(開発者。[手順](ja/install.md#2-トークンを置く))。
-2. 対象リポジトリに、ラベル`agent:ready`、`priority:high`、`priority:low`と、最初のIssue 3件を作る(開発者の同意の後)。今開いている5件は向かない。#96はGitHub Actionsの定義の変更で、トークンに権限がない([D-009](decisions.md))。#47は再現しない。#8、#49、#52は実機を待つ。
-3. 開発者が許可したIssueに`agent:ready`を付けて動かし、時間、メモリ、利用枠の増え方を測る。
-4. 測った結果で、[仮の数値](requirements.md)を決め直す。
+2. `check`を通し、許可した3件を動かして、時間、メモリ、利用枠の増え方を測る。目安として、対象リポジトリのテスト一式は、隔離の外で1回測ると436件で9分32秒だった(2026-12-28、`f52e2e6`、省略2件)。
+3. 測った結果で、[仮の数値](requirements.md)を決め直す。
 
 ## 開発計画
 
