@@ -24,7 +24,9 @@
 wsl -d Ubuntu-24.04
 ```
 
-開いた端末で実行します。`claude`を場所から書くのは、端末の開き方によっては`~/.local/bin`が`PATH`に入らず、見つからないためです。
+開いた端末で`echo ~`を実行し、`/home/`で始まることを確かめます。`/c/Users/`で始まるなら、WindowsのGit Bashなので、上のコマンドからやり直します。
+
+続けて、同じ端末で実行します。`claude`を場所から書くのは、端末の開き方によっては`~/.local/bin`が`PATH`に入らず、見つからないためです。
 
 ```sh
 ~/.local/bin/claude setup-token
