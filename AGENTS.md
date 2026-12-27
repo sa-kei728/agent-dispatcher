@@ -16,7 +16,7 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 
 - When the user asks to go on with `次の一手` or a phase, work in pstack's `poteto-mode`. Start it as `.claude/skills/pstack-auto/SKILL.md` says, but do not suggest it and wait: this rule means that the user already said not to ask. Do not use it for a small fix or a question.
 - These rules take precedence over `poteto-mode` and its playbooks:
-  - Never merge a pull request or turn on auto-merge. The user merges.
+  - Merge a pull request when the user agreed to it in the conversation, such as with "OK" to your question or "マージして". First check that its checks have passed. Merge a stack in its order, and make sure that each next pull request then points to `main`. Without that agreement, ask, and go on with work that does not need the merge. Never turn on auto-merge. This rule is for you: the Dispatcher and its Workers never merge (REQ-051).
   - Stop and ask before you change what a requirement or an accepted decision means, install something, spend money, or write to another repository. When only a part waits for the user, go on with the rest.
 - End each reply with the one next step, written as a short request that the user could send as it is, such as "Phase 0の項目4を進めて". Claude Code offers it as a suggestion, and the user accepts it with Tab. If you need a decision, ask only for that instead.
 
