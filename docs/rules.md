@@ -23,6 +23,7 @@ Agents read [AGENTS.md](../AGENTS.md) every time, so a rule that they must follo
 - Use the sections of the [template](../.github/pull_request_template.md).
 - A person agrees to the content before the merge. After that, GitHub may merge it by itself when the checks pass.
 - An agent that works with the developer merges it when the developer agreed in the conversation. The Dispatcher and its Workers never merge.
+- In the hours when the developer has said that they are away, that agent goes on with the work that it would recommend, and merges its pull requests when the checks have passed. It leaves for later whatever would change a requirement or the overall specification, and also releases, tags, settings, and the use of administrator rights. It reports afterwards. The hours are personal, so they are in the private instructions of the developer, not here.
 
 ## 3. What must not become public
 
@@ -91,10 +92,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `529f028`
+Taken in up to this commit of the template: `62065c8`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/529f028...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/62065c8...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
