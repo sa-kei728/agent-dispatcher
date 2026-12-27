@@ -17,6 +17,7 @@ from agent_dispatcher.workspace import WorkspaceError
 
 
 LOOK_SECONDS = 1  # how often to look at the Workers between two rounds
+LOCK_SECONDS = 1  # how long to wait for commands that only look whether a Dispatcher runs
 
 
 def say(text):
@@ -30,12 +31,25 @@ class Lock:
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.file = open(folder / "lock", "w", encoding="utf-8")  # noqa: SIM115  # stays open while the Dispatcher runs
 
-    def take(self):
+    def _get(self, kind):
         try:
-            fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(self.file, kind | fcntl.LOCK_NB)
             return True
         except BlockingIOError:
             return False
+
+    def take(self):
+        """Become the Dispatcher. A command that only looks holds the lock for a moment, so one refusal says nothing."""
+        deadline = time.monotonic() + LOCK_SECONDS
+        while not self._get(fcntl.LOCK_EX):
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.05)
+        return True
+
+    def is_free(self):
+        """Tell whether no Dispatcher runs. Several commands can look at the same time."""
+        return self._get(fcntl.LOCK_SH)
 
     def __enter__(self):
         return self
