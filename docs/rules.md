@@ -62,14 +62,14 @@ No file holds these settings, so this table does. Update it when you change one.
 
 | Setting | Value | Reason | Set |
 |---|---|---|---|
-| Ruleset for `main` | Pull request and checks required, no force push, no deletion | No untested change, and the history stays | Not yet |
-| Ruleset for tags `v*` | No change, no deletion | See [Releases](#4-releases) | Not yet |
-| Auto-merge, and deletion of merged branches | On | No waiting for checks | Not yet |
+| Ruleset for `main` | Pull request and the check `Documents and tests` required, no force push, no deletion | No untested change, and the history stays | Yes |
+| Ruleset for tags `v*` | No change, no deletion | See [Releases](#4-releases) | Yes |
+| Auto-merge, and deletion of merged branches | On | No waiting for checks | Yes |
 | Dependabot alerts and security updates | On | See [Updates](#6-updates) | Yes |
 | Secret scanning and push protection | On | See [section 3](#3-what-must-not-become-public) | Yes |
 | Private vulnerability reporting | On | See [Support](#5-support) | Yes |
 | Default permission of GitHub Actions | Read only | Less damage if a workflow is taken over | Yes |
-| Wiki | Off | See section 9 | Not yet |
+| Wiki | Off | See section 9 | Yes |
 
 ## 9. Change a rule
 
