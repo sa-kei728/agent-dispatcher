@@ -9,16 +9,23 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 ## Start and end of work
 
 - Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`.
-- End: update `docs/STATUS.md`.
+- On the first request of a session, run the check under [Commands](#commands). If something is missing, say so at the top of your first reply, with the command that installs it from the table in `docs/STATUS.md` (`開発PCの準備`), and say who has to run it. Then go on with the work that does not need it. If nothing is missing, do not mention it.
+- End: update `docs/STATUS.md`. Keep `次の一手` a numbered list, with the next step first.
+
+## How far to go without asking
+
+- Work through `次の一手` in order. When a step is done and checked, start the next one. Do not stop to ask whether to go on.
+- You may edit, test, commit to a branch, push that branch, open or update a pull request, and create or comment on issues in this repository.
+- Stop and ask before you change what a requirement or an accepted decision means, install something, spend money, write to another repository, or do something that cannot be undone. Never merge a pull request: the user does that.
+- When only a part waits for the user, go on with the rest.
+- End each reply with the one next step, written as a short request that the user could send as it is, such as "Phase 0の項目4を進めて". Claude Code offers it as a suggestion, and the user accepts it with Tab. If you need a decision, ask only for that instead.
 
 ## Commands
 
-<!-- Fill in the exact commands. Remove the ones that do not apply. -->
+<!-- Add the commands to test and lint with the first code. -->
 
-- Setup:
-- Build:
-- Test:
-- Lint and format:
+- Check the setup (from Windows): `wsl -d Ubuntu-24.04 -- bash -lc "exec 2>&1; command -v bwrap socat rg node srt claude; ls ~/.config/agent-dispatcher/claude-token"`. It prints seven paths. Never print what is in the token file.
+- Check the plugin: `claude plugin list` shows `pstack@pstack-jp` as enabled.
 
 ## Working rules
 
