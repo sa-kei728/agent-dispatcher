@@ -46,6 +46,9 @@ def main():
         time.sleep(60)
         print(len(kept))
     time.sleep(todo.get("sleep", 0))
+    go, deadline = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "go", time.monotonic() + 120
+    while todo.get("wait") and not go.exists() and time.monotonic() < deadline:  # for let_end() of the test
+        time.sleep(0.1)
     if todo.get("silent"):
         return 0
     error = todo.get("error")

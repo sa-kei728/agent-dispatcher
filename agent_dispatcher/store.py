@@ -113,7 +113,7 @@ def moment(value):
 
 class Store:
     def __init__(self, path, read_only=False):
-        """Open the state. With read_only, a missing file counts as an empty state and nothing is written."""
+        """Open the state. With read_only, a missing or empty file counts as an empty state and nothing is written."""
         self.db = None
         if read_only and not path.exists():
             return
@@ -131,6 +131,9 @@ class Store:
                     for statement in SCHEMA.split(";"):
                         self.db.execute(statement)
                     self.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            elif version == 0:  # a crash before the tables were made
+                self.close()
+                self.db = None
             elif version != SCHEMA_VERSION:
                 raise StoreError(f"状態のファイルの版が違います({version}): {path}")
         except (OSError, sqlite3.Error) as error:

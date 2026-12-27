@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 作業中 |
 | 対応する要求 | REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-045, REQ-054 |
-| テスト | `tests/test_f01_plan.py`、`tests/test_f02_worker.py`(F01-5、F01-6) |
+| テスト | `tests/test_f01_plan.py`、`tests/test_f02_worker.py`(F01-5、F01-6)、`tests/test_f04_operation.py`(F01-8) |
 
 ## 目的
 

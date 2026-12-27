@@ -126,6 +126,10 @@ class SandboxTest(CommandTest):
         done = subprocess.run(["systemctl", "--user", "is-active", self.unit(number)], capture_output=True, text=True)
         return done.stdout.strip() in ("active", "activating", "deactivating")
 
+    def let_end(self, number):
+        """End a Worker with the behaviour "wait". Unlike a fixed time, this is right on a slow computer too."""
+        (self.state / "work" / str(number) / "claude/go").touch()
+
     def wait_for(self, condition, seconds=40):
         deadline = time.monotonic() + seconds
         while not condition():

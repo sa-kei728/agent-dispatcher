@@ -51,6 +51,14 @@ class StoreTest(unittest.TestCase):
             with self.assertRaisesRegex(StoreError, "版が違います"):
                 Store(self.path, read_only)
 
+    def test_f04_5_a_crash_before_the_tables_exist(self):
+        empty = self.path.with_name("empty.db")
+        empty.touch()
+        for read_only in (True, False, True):
+            store = Store(empty, read_only)
+            self.assertEqual(store.records(), {})
+            store.close()
+
     def test_only_the_owner_can_enter_the_folder(self):
         self.assertEqual(self.path.parent.stat().st_mode & 0o777, 0o700)
 

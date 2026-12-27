@@ -196,7 +196,9 @@ class OperationTest(Base):
     def test_f03_6_and_f01_5_killed_again_and_again(self):
         """A real process, killed at any moment. Every task still gets one Worker, one pull request, and one of each issue."""
         self.write_config(self.config + "[[verify]]\nname = 'tests'\ncommand = 'sleep 1'\n")
-        chance = random.Random(os.environ.get("SEED"))
+        seed = os.environ.get("SEED") or str(random.randrange(10**6))
+        chance = random.Random(seed)
+        print(f"SEED={seed} repeats this run")  # run_tests.py shows it when the test fails
         numbers = (1, 2, 3)
         for number in numbers:
             self.github.add(number)
@@ -224,7 +226,7 @@ class OperationTest(Base):
 
     def test_f04_8_github_is_not_reachable(self):
         self.github.add(1)
-        self.behaviour({1: {"sleep": 6}})
+        self.behaviour({1: {"wait": True}})
         self.once()
         self.github.add(2)
         answer = self.github.change_answer
@@ -233,6 +235,7 @@ class OperationTest(Base):
             self.assertIn("GitHubの確認を途中でやめました", self.once())
             self.assertEqual((list(self.tasks()), self.is_active(1)), ([1], True))
         self.github.change_answer, self.github.status = answer, None
+        self.let_end(1)
         self.until(2, "レビュー待ち")
         self.until(1, "レビュー待ち")
 
@@ -248,7 +251,7 @@ class OperationTest(Base):
     def test_f04_12_the_approval_is_taken_back(self):
         for number in (1, 2, 3):
             self.github.add(number)
-        self.behaviour({1: {"sleep": 60}, 2: {"sleep": 60}, 3: {"sleep": 12}})
+        self.behaviour({1: {"sleep": 60}, 2: {"sleep": 60}, 3: {"wait": True}})
         self.once()
         self.wait_for(lambda: all(self.calls(number) for number in (1, 2, 3)))
         self.github.close_issue(1)
@@ -256,6 +259,7 @@ class OperationTest(Base):
         self.once()
         self.wait_for(lambda: not self.is_active(1) and not self.is_active(2), 32)
         self.assertTrue(self.is_active(3))
+        self.let_end(3)
         self.once()
         self.assertEqual([(self.tasks()[n]["state"], self.tasks()[n]["kind"]) for n in (1, 2)], [("停止", "許可の取り消し")] * 2)
         self.github.label(2)
@@ -307,6 +311,19 @@ class LimitTest(Base):
         self.wait_for(lambda: self.calls(1))
         self.wait_for(lambda: self.calls(3), 15)
         self.assertTrue(self.is_active(2))
+
+    def test_f01_8_pull_requests_that_wait_for_a_review(self):
+        self.write_config(self.config + "waiting_for_review = 1\n")
+        self.github.add(1)
+        self.until(1, "レビュー待ち")
+        self.github.add(2)
+        for _ in range(2):
+            self.once()
+        self.assertNotIn(2, self.tasks())
+        self.assertIn("レビュー待ちの上限(1)", self.command("plan")[1])
+        self.github.pulls[0]["state"] = "MERGED"
+        self.github.close_issue(1)
+        self.until(2, "レビュー待ち")
 
     def test_f02_5_starts_in_a_day(self):
         self.write_config(self.config.replace("starts_per_day = 20", "starts_per_day = 1"))
@@ -369,7 +386,7 @@ class LimitTest(Base):
                 first, second, late = number + 1, number + 2, number + 3
                 number += 3
                 usage = {"usage": {name: {"utilization": share, "resetsAt": reset}}}
-                self.behaviour({first: usage, second: {"sleep": 5}})
+                self.behaviour({first: usage, second: {"wait": True}})
                 self.github.add(first)
                 self.github.add(second)
                 self.once()
@@ -378,7 +395,10 @@ class LimitTest(Base):
                 self.github.add(late)
                 self.once()
                 self.assertEqual((late in self.tasks(), self.is_active(second)), (starts, True))
+                self.let_end(second)
                 self.until(second, "レビュー待ち")  # the one that runs goes on to its end
+                if starts:
+                    self.until(late, "レビュー待ち")  # before the next round deletes its record
         self.store().set_fact("usage", {"週の枠": {"percent": 80, "resets_at": time.time() - 1}})
         self.until(number, "レビュー待ち")
 
