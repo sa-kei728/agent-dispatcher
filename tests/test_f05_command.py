@@ -173,8 +173,10 @@ class WithoutTerminalTest(SandboxTest):
         run = self.start("run")
         self.addCleanup(run.kill)
         self.wait_for(lambda: self.calls(1), process=run)
-        self.assertEqual(self.finish(self.start("stop", "--now"))[0], 0)
-        self.assertEqual(self.finish(run, 35)[0], 0)
+        code, out = self.finish(self.start("stop", "--now"))
+        self.assertEqual(code, 0, out)
+        code, out = self.finish(run, 35)
+        self.assertEqual(code, 0, out)
         self.assertEqual(self.tasks()[1]["state"], "停止")
 
     def test_f05_6_old_claude_code(self):
