@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,6 +25,7 @@ HIDDEN = ("/home", "/mnt", "/root", "/run", "/tmp")  # all places of Unix socket
 MINIMUM = {"claude": (2, 1, 358), "srt": (0, 0, 84)}
 WINDOWS_PROGRAM = Path("/mnt/c/Windows/System32/cmd.exe")
 STOP_SECONDS = 30
+SYSTEMD_TRIES, SYSTEMD_PAUSE = 5, 1  # seconds between two tries
 NEWS = "default.bundle"  # newer commits of the default branch, for a folder that exists
 
 TEXT = {"type": "string"}
@@ -131,7 +133,12 @@ def version(name):
 
 
 def systemctl(*args):
-    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60)
+    """Run a command that can be repeated. systemd is sometimes out of reach for a moment, which is exit code 1."""
+    for left in reversed(range(SYSTEMD_TRIES)):
+        done = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60)
+        if done.returncode != 1 or not left:
+            return done
+        time.sleep(SYSTEMD_PAUSE)
 
 
 class Workers:

@@ -10,10 +10,13 @@ import time
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 from helpers import CommandTest, SandboxTest
 
+from agent_dispatcher.config import load
 from agent_dispatcher.store import Kind, State
+from agent_dispatcher.worker import Workers
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERLOADED = {"error": "API Error: 529 Overloaded", "error_type": "overloaded_error"}
@@ -83,6 +86,43 @@ with store.change():
             code, _, err = self.command(command, "1")
             self.assertEqual((code, "実行中" in err), (1, True))
             self.assertIn("記録がない", self.command(command, "2")[2])
+
+
+class SystemdTest(CommandTest):
+    def setUp(self):
+        """A systemctl that cannot reach systemd as often as the file "failures" has lines."""
+        super().setUp()
+        self.calls, self.failures = self.home / "calls", self.home / "failures"
+        program = self.home / "bin/systemctl"
+        program.parent.mkdir()
+        program.write_text(f"""#!/bin/sh
+echo "$*" >> {self.calls}
+if [ -s {self.failures} ]; then
+    sed -i 1d {self.failures}
+    echo "Failed to get properties: Transport endpoint is not connected" >&2
+    exit 1
+fi
+echo active
+""", encoding="utf-8")
+        program.chmod(0o755)
+        for patch in (mock.patch.dict(os.environ, PATH=f"{program.parent}:{os.environ['PATH']}"),
+                      mock.patch("agent_dispatcher.worker.SYSTEMD_PAUSE", 0.01)):  # fmt: skip
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.workers = Workers(load(self.folder / "target.toml"))
+
+    def test_a_short_failure_of_systemd_is_not_the_end(self):
+        self.failures.write_text("x\nx\n", encoding="utf-8")
+        self.assertTrue(self.workers.running(1))
+        self.failures.write_text("x\nx\n", encoding="utf-8")
+        self.calls.unlink()
+        self.workers.stop(1)
+        self.assertEqual([line.split()[1] for line in self.calls.read_text(encoding="utf-8").splitlines()], ["stop"] * 3)
+
+    def test_a_lasting_failure_of_systemd_is_reported(self):
+        self.failures.write_text("x\n" * 100, encoding="utf-8")
+        with self.assertRaisesRegex(OSError, "Transport endpoint is not connected"):
+            self.workers.running(1)
 
 
 class OperationTest(Base):
