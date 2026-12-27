@@ -14,10 +14,10 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 
 ## How far to go without asking
 
-- Work through `次の一手` in order. When a step is done and checked, start the next one. Do not stop to ask whether to go on.
-- You may edit, test, commit to a branch, push that branch, open or update a pull request, and create or comment on issues in this repository.
-- Stop and ask before you change what a requirement or an accepted decision means, install something, spend money, write to another repository, or do something that cannot be undone. Never merge a pull request: the user does that.
-- When only a part waits for the user, go on with the rest.
+- When the user asks to go on with `次の一手` or a phase, work in pstack's `poteto-mode`. Start it as `.claude/skills/pstack-auto/SKILL.md` says, but do not suggest it and wait: this rule means that the user already said not to ask. Do not use it for a small fix or a question.
+- These rules take precedence over `poteto-mode` and its playbooks:
+  - Never merge a pull request or turn on auto-merge. The user merges.
+  - Stop and ask before you change what a requirement or an accepted decision means, install something, spend money, or write to another repository. When only a part waits for the user, go on with the rest.
 - End each reply with the one next step, written as a short request that the user could send as it is, such as "Phase 0の項目4を進めて". Claude Code offers it as a suggestion, and the user accepts it with Tab. If you need a decision, ask only for that instead.
 
 ## Commands
