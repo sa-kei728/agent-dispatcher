@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,6 +25,7 @@ HIDDEN = ("/home", "/mnt", "/root", "/run", "/tmp")  # all places of Unix socket
 MINIMUM = {"claude": (2, 1, 358), "srt": (0, 0, 84)}
 WINDOWS_PROGRAM = Path("/mnt/c/Windows/System32/cmd.exe")
 STOP_SECONDS = 30
+SYSTEMD_TRIES, SYSTEMD_PAUSE = 5, 1  # seconds between two tries
 NEWS = "default.bundle"  # newer commits of the default branch, for a folder that exists
 
 TEXT = {"type": "string"}
@@ -131,7 +133,12 @@ def version(name):
 
 
 def systemctl(*args):
-    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60)
+    """Run a command that can be repeated. systemd is sometimes out of reach for a moment, which is exit code 1."""
+    for left in reversed(range(SYSTEMD_TRIES)):
+        done = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60)
+        if done.returncode != 1 or not left:
+            return done
+        time.sleep(SYSTEMD_PAUSE)
 
 
 class Workers:
@@ -281,20 +288,28 @@ class Workers:
 
     def _start(self, logs, number, command, work):
         logs.mkdir(mode=0o700, parents=True, exist_ok=True)
+        started = logs / "unit.txt"  # systemd makes it when the unit starts
+        started.unlink(missing_ok=True)
         limits = self.config.limits
         properties = {
             "WorkingDirectory": work, "RuntimeMaxSec": limits.task_minutes * 60, "TimeoutStopSec": STOP_SECONDS,
             "MemoryMax": f"{limits.memory_gb}G", "MemorySwapMax": 0, "OOMPolicy": "stop",
-            "StandardOutput": "null", "StandardError": f"file:{logs / 'unit.txt'}",
+            "StandardOutput": "null", "StandardError": f"file:{started}",
             "ExecStopPost": f'/bin/sh "{HERE / "end.sh"}" "{logs / "end"}"',
         }  # fmt: skip
         words = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={self.unit(number)}"]
         words += [f"--property={name}={value}" for name, value in properties.items()]
         # -I: the working folder belongs to the Worker, so Python must not load modules from it.
         words += [sys.executable, "-I", str(HERE / "record.py"), str(logs), json.dumps(self.config.secret_rules)]
-        done = subprocess.run([*words, *command], capture_output=True, text=True, timeout=60)
-        if done.returncode:
-            raise OSError(f"systemdで起動できません: {done.stderr.strip()[-300:]}")
+        for left in reversed(range(SYSTEMD_TRIES)):
+            done = subprocess.run([*words, *command], capture_output=True, text=True, timeout=60)
+            if not done.returncode:
+                return
+            if left:
+                time.sleep(SYSTEMD_PAUSE)
+            if started.exists():  # it did start, and only the answer was lost. A second Worker must not follow.
+                return
+        raise OSError(f"systemdで起動できません: {done.stderr.strip()[-300:]}")
 
     def stop(self, number):
         """Ask systemd to stop a Worker. It gets 30 seconds, then all of its programs are killed."""
