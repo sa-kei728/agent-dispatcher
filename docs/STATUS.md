@@ -6,7 +6,7 @@
 
 ## 現在地
 
-Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)の準備中です。実装はまだありません。
+Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)は、8項目のうち1から3(隔離、Zephyrのテスト、時間とメモリの上限)が合格しました。残りの4から8には、Claudeのトークンが要ります。実装はまだありません。
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
@@ -19,9 +19,10 @@ Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承�
 
 ## 次の一手
 
-1. 要求と設計の[PR #1](https://github.com/sa-kei728/agent-dispatcher/pull/1)をマージする。
-2. [Phase 0の手順](phase0.md)に沿って確かめる([issue #2](https://github.com/sa-kei728/agent-dispatcher/issues/2))。結果で、設計を決め直す。
-3. Phase 2として、F01、F02、F05、F06の最小構成を作る。機能ごとの進み具合は、issue #3(F01)から#8(F06)に書く。
+1. 開発者が、Claudeのトークンを置く([手順](phase0.md#準備))。
+2. 開発者が、[D-012](decisions.md)を承認し、[PR #1](https://github.com/sa-kei728/agent-dispatcher/pull/1)をマージする。
+3. [Phase 0](phase0.md)の項目4から8を確かめる([issue #2](https://github.com/sa-kei728/agent-dispatcher/issues/2))。1の後に始められる。結果で、設計を決め直す。
+4. Phase 2として、F01、F02、F05、F06の最小構成を作る。機能ごとの進み具合は、issue #3(F01)から#8(F06)に書く。
 
 ## 開発計画
 
@@ -46,14 +47,21 @@ Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承�
 | 8。判断が必要なIssueだけが止まる | F03-5、F04-10 |
 | 9。自動マージしない | F03-7 |
 
-## 開発PCに足りないもの
+## 開発PCの準備
 
-2026-12-27に、開発PCのWSL2(Ubuntu 24.04、CPU 16、メモリ15 GB)を調べ、入れた結果です。
+エージェントは、セッションの最初に、下のものがあるかを確かめます。足りなければ、入れるコマンドと、誰が実行するかを最初の返事に示します(`AGENTS.md`)。
 
-- ない: `gh`、`bubblewrap`、`socat`、`ripgrep`。後の3つはPhase 0に必要で、開発者が入れる([手順](phase0.md#準備))
-- ある: Python 3.12、Git、systemd、`~/zephyrproject`(11 GB)
-- 入れた: Node.js 24.24.0、`srt` 0.0.84、Claude Code 2.1.358。どれも`~/.local`にある
-- 設定: ログアウト後もサービスを続ける設定(linger)は無効。Windowsの`.wslconfig`はない
+WSL2のUbuntu 24.04で使います。pstackだけは、Claude Codeを使うPCに入れます。
+
+| 要るもの | 使うとき | 入れるコマンド | 実行する人 |
+|---|---|---|---|
+| `bubblewrap`、`socat`、`ripgrep` | Phase 0から | `sudo apt-get install bubblewrap socat ripgrep` | 開発者。パスワードが必要なため |
+| Node.js 22.12以降、`srt` 0.0.84、Claude Code | Phase 0から | [Phase 0の準備](phase0.md#準備) | エージェント。開発者の了解を得てから |
+| Claudeのトークン | Phase 0の項目4から | [Phase 0の準備](phase0.md#準備) | 開発者。ブラウザーでのログインが必要なため |
+| `~/zephyrproject`とZephyr SDK | Phase 0の項目2、3と、Phase 4 | [runtime-inspectorのF01](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/features/F01-connection.md)の手順 | 開発者 |
+| pstackのプラグイン | いつでも。なくても作業はできる | [harness.md](ja/harness.md#導入) | 開発者 |
+
+今の開発PCには、Claudeのトークンのほかはすべてあります(2026-12-27)。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は無効で、Windowsの`.wslconfig`はありません。
 
 ## 未解決事項
 
