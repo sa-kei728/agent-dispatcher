@@ -12,7 +12,7 @@
 |---|---|---|
 | `bubblewrap`、`socat`、`ripgrep` | `sudo apt-get install bubblewrap socat ripgrep` | 開発者。パスワードが必要なため |
 | Node.js 22.12以降 | 公式の配布物を`~/.local`に展開する。Ubuntuのパッケージは18で、`srt`には古い | エージェント |
-| `srt` 0.0.84 | npmで`~/.local`に入れる。ベータ版なので、版を固定する | エージェント |
+| `srt` 0.0.84([隔離に使うコマンド](requirements.md#用語)) | npmで`~/.local`に入れる。ベータ版なので、版を固定する | エージェント |
 | Claude Code | 公式のインストーラー。ホームフォルダーに入る | エージェント |
 | Claudeのトークン | 下の手順 | 開発者。ブラウザーでのログインが必要なため |
 
