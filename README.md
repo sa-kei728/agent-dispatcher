@@ -13,7 +13,7 @@ For developers who use Claude Code and want to decide on requirements and review
 - **It isolates.** Each agent sees only its own copy of the repository. It gets no GitHub credentials, and only the hosts that you allow.
 - **It stops when it should:** at a question, a failed check, a time or memory limit, or a limit of Claude. Then it says on the issue what you can do.
 
-**Status:** under development. It has not been used on a real repository yet.
+**Status:** under development. It passed a run on a repository that is only for tests, and has not been used for real development yet.
 
 ## Getting Started
 
