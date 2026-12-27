@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 作業中 |
 | 対応する要求 | REQ-031, REQ-032, REQ-033, REQ-034, REQ-035, REQ-036, REQ-037, REQ-060 |
-| テスト | `tests/test_f05_command.py` |
+| テスト | `tests/test_f05_command.py`、`tests/test_f06_sandbox.py`(F05-6の、動かない隔離) |
 
 ## 目的
 
@@ -18,7 +18,7 @@
 |---|---|
 | `check` | 設定、必要なプログラムとその版、GitHubとClaudeの認証、隔離が働くことを確かめる |
 | `plan` | 次に開始するタスクと、開始しないタスクの理由を表示する。何も変えない |
-| `run` | Dispatcherを動かす。常駐させるときは、systemdがこれを呼ぶ |
+| `run` | Dispatcherを動かす。常駐させるときは、systemdがこれを呼ぶ。`--once`は、確認を1回だけ行って終わる |
 | `stop` | 新しいタスクを始めず、動いているWorkerが終わったら終了する。`--now`はWorkerも止める |
 | `pause`、`resume` | 新しいタスクの開始を止める、再び始める |
 | `status [番号]` | 全体、または1つのタスクの状態 |

@@ -1,20 +1,46 @@
 """The command line."""
 
 import argparse
+import contextlib
 import json
 import os
+import shutil
+import subprocess
 import sys
+import time
 from datetime import UTC, datetime
 
 from agent_dispatcher import config as configuration
 from agent_dispatcher.github import API, GitHub, GitHubError
+from agent_dispatcher.loop import Dispatcher, Lock, say
 from agent_dispatcher.store import Store, StoreError
 from agent_dispatcher.tasks import make_plan
+from agent_dispatcher.worker import IsolationError, Workers, program, read_events, version
+from agent_dispatcher.workspace import Workspaces
+
+CHECK = 0  # no issue has this number, so check can use its folders
+FAILURES = (GitHubError, StoreError, IsolationError, OSError, subprocess.SubprocessError)
+
+
+@contextlib.contextmanager
+def opened(config, read_only=False):
+    store = Store(config.state_dir / "state.db", read_only)
+    try:
+        yield store
+    finally:
+        store.close()
 
 
 def connect(config):
     return GitHub(configuration.read_token(config.github_token_file), config.repository,
                   os.environ.get("AGENT_DISPATCHER_API", API))  # fmt: skip
+
+
+def show_json(answer):
+    print(json.dumps(answer, ensure_ascii=False, indent=2))
+
+
+# plan
 
 
 def show_plan(plan):
@@ -32,25 +58,226 @@ def show_plan(plan):
 
 
 def plan_command(config, args):
-    store = Store(config.state_dir / "state.db", read_only=True)
-    try:
+    with opened(config, read_only=True) as store:
         plan = make_plan(
             connect(config).snapshot(), store.records(), config, datetime.now(UTC),
             store.start_times(), store.fact("usage", {}), store.fact("paused", False),
         )  # fmt: skip
-    finally:
-        store.close()
     if args.json:
-        brief = lambda issue: {"number": issue.number, "title": issue.title}  # noqa: E731
-        answer = {
+
+        def brief(issue):
+            return {"number": issue.number, "title": issue.title}
+
+        show_json({
             "start": [brief(issue) for issue in plan.start],
             "waiting": [brief(issue) for issue in plan.waiting],
             "refused": [brief(issue) | {"reason": reason} for issue, reason in plan.refused],
             "hold": plan.hold,
-        }
-        print(json.dumps(answer, ensure_ascii=False, indent=2))
+        })  # fmt: skip
     else:
         show_plan(plan)
+    return 0
+
+
+# check
+
+
+@contextlib.contextmanager
+def check_folder(config):
+    """An empty work folder with the same rules as the one of a task."""
+    work = config.state_dir / "work" / str(CHECK)
+    shutil.rmtree(work, ignore_errors=True)
+    for name in ("repo", "tmp", "cache", "claude"):
+        (work / name).mkdir(mode=0o700, parents=True)
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def check_programs(config):
+    for name in ("git", "bwrap", "socat", "rg", "python3", "systemd-run"):
+        program(name)
+    return f"Claude Code {version('claude')}、srt {version('srt')}"
+
+
+def check_systemd(config):
+    Workers(config).running(CHECK)
+    return "ユーザーのsystemdが動いている"
+
+
+def check_isolation(config):
+    with check_folder(config) as work:
+        Workers(config).probe(CHECK, work)
+    return "禁止した操作が、中からできない"
+
+
+def check_github(config):
+    snapshot = connect(config).snapshot()
+    return f"{config.repository}の開いているIssue {len(snapshot.issues)}件を読めた"
+
+
+def check_claude(config):
+    """Ask Claude for one word, in the sandbox, with the masked token."""
+    workers = Workers(config)
+    with check_folder(config) as work:
+        prompt = workers.input(CHECK) / "prompt.txt"
+        prompt.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        prompt.write_text("Reply with the word OK and nothing else.", encoding="utf-8")
+        inside = f"cd repo && {workers.claude(prompt, '--model', 'haiku')}"
+        output = work / "tmp" / "answer"
+        with open(output, "w", encoding="utf-8") as file:
+            subprocess.run(workers.command(CHECK, work, inside), cwd=work, stdout=file, stderr=subprocess.DEVNULL, timeout=120)
+        results = [event for event in read_events(output) if event.get("type") == "result"]
+    if not results or results[-1].get("is_error"):
+        raise OSError(str(results[-1].get("result")) if results else "Claude Codeが返事をしませんでした")
+    return "隔離の中のClaude Codeから返事が来た"
+
+
+CHECKS = (("プログラム", check_programs), ("systemd", check_systemd), ("隔離", check_isolation),
+          ("GitHub", check_github), ("Claude", check_claude))  # fmt: skip
+
+
+def failed_checks(config, checks, show):
+    """Run the checks in order. The later ones need the first two."""
+    failed = 0
+    for number, (name, check) in enumerate(checks):
+        try:
+            show(f"OK {name}: {check(config)}")
+        except (configuration.ConfigError, *FAILURES) as error:
+            failed += 1
+            show(f"NG {name}: {error}")
+            if number < 2:
+                show("残りは確かめていません")
+                break
+    return failed
+
+
+def check_command(config, args):
+    print(f"OK 設定: {config.repository}")
+    return 1 if failed_checks(config, CHECKS, print) else 0
+
+
+# run, stop, and the other operations
+
+
+def run_command(config, args):
+    with Lock(config.state_dir) as lock:
+        if not lock.take():
+            raise StoreError(f"{config.repository}のDispatcherは、もう動いています")
+        github = connect(config)
+        configuration.read_token(config.claude_token_file)
+        # Without network the Dispatcher still starts and waits, so it does not check GitHub and Claude here.
+        if failed_checks(config, CHECKS[:3], say):
+            return 1
+        with opened(config) as store:
+            say(f"{config.repository}のDispatcherを始めます")
+            Dispatcher(config, store, github, Workspaces(config, github.token), Workers(config)).run(args.once)
+            say("Dispatcherを終わります")
+    return 0
+
+
+def is_running(config):
+    if not config.state_dir.exists():
+        return False
+    with Lock(config.state_dir) as lock:
+        return not lock.take()
+
+
+def stop_command(config, args):
+    with opened(config) as store:
+        if args.now:
+            stopped = Dispatcher.request_stop(store, Workers(config))
+            print(f"停止するWorker: {'、'.join(f'#{number}' for number in stopped) or 'なし'}")
+        if is_running(config):
+            store.set_fact("stopping", True)
+            print("新しいタスクを始めません。動いているWorkerが終わると、Dispatcherも終わります")
+        else:
+            print("Dispatcherは動いていません")
+    return 0
+
+
+def pause_command(config, args):
+    with opened(config) as store:
+        store.set_fact("paused", args.command == "pause")
+    print("新しいタスクの開始を止めました" if args.command == "pause" else "新しいタスクの開始を再開しました")
+    return 0
+
+
+def cancel_command(config, args):
+    with opened(config) as store:
+        if not Dispatcher.request_stop(store, Workers(config), args.number):
+            raise StoreError(f"#{args.number}のWorkerは動いていません")
+    print(f"#{args.number}のWorkerを止めます。変更は{config.state_dir / 'work' / str(args.number)}に残ります")
+    return 0
+
+
+# status and logs
+
+
+def describe_run(row):
+    number, started, ended, result = row
+    result = result or {}
+    tokens = result.get("tokens") or {}
+    counts = [value for name, value in tokens.items() if name.endswith("input_tokens") or name == "output_tokens"]
+    return {
+        "run": number, "started_at": started, "ended_at": ended, "seconds": result.get("seconds"),
+        "tokens": sum(counts) if counts else None, "dollars": result.get("dollars"), "report": result.get("report"),
+    }  # fmt: skip
+
+
+def shown(value, pattern):
+    return "不明" if value is None else pattern.format(value)
+
+
+def status_command(config, args):
+    with opened(config, read_only=True) as store:
+        records = store.records()
+        if args.number is not None and args.number not in records:
+            raise StoreError(f"#{args.number}の記録はありません")
+        chosen = [record for number, record in sorted(records.items()) if args.number in (None, number)]
+        answer = {
+            "repository": config.repository, "running": is_running(config), "paused": store.fact("paused", False),
+            "usage": store.fact("usage", {}),
+            "tasks": [
+                {"number": record.issue, "state": record.state, "reason": record.reason,
+                 "runs": [describe_run(row) for row in store.results(record.issue)]}
+                for record in chosen
+            ],
+        }  # fmt: skip
+    if args.json:
+        show_json(answer)
+        return 0
+    paused = "(一時停止中)" if answer["paused"] else ""
+    print(f"{config.repository}: {'動いています' if answer['running'] else '動いていません'}{paused}")
+    for name, used in answer["usage"].items():
+        until = datetime.fromtimestamp(used["resets_at"]).astimezone()
+        print(f"  Claudeの{name}: {used['percent']:.0f}%({until:%m-%d %H:%M}に解除)")
+    for task in answer["tasks"]:
+        print(f"#{task['number']} {task['state']}{': ' if task['reason'] else ''}{task['reason']}")
+        for run in task["runs"] if args.number is not None else ():
+            print(f"  {run['run']}回目: {run['started_at'][:19]}開始、{shown(run['seconds'], '{:.0f}秒')}、"
+                  f"{shown(run['tokens'], '{:,}トークン')}、推定{shown(run['dollars'], '{:.2f}ドル')}")  # fmt: skip
+    return 0
+
+
+def logs_command(config, args):
+    with opened(config, read_only=True) as store:
+        runs = store.results(args.number)
+    if not runs:
+        raise StoreError(f"#{args.number}の記録はありません")
+    folder = config.state_dir / "logs" / str(args.number) / str(runs[-1][0])
+    for name in ("error.txt", "output.jsonl"):
+        path = folder / name
+        print(f"== {path}")
+        if path.exists():
+            with open(path, encoding="utf-8", errors="replace") as file:
+                shutil.copyfileobj(file, sys.stdout)
+                while args.follow and name == "output.jsonl" and not (folder / "end").exists():
+                    shutil.copyfileobj(file, sys.stdout)
+                    sys.stdout.flush()
+                    time.sleep(0.5)
+                shutil.copyfileobj(file, sys.stdout)
     return 0
 
 
@@ -58,9 +285,28 @@ def parser():
     top = argparse.ArgumentParser(prog="agent-dispatcher", description="許可したGitHubのIssueを、Claude Codeに任せる")
     top.add_argument("--config", help="設定の名前か、ファイルの場所")
     commands = top.add_subparsers(dest="command", required=True)
-    plan = commands.add_parser("plan", help="次に始めるタスクと、始めないタスクの理由を表示する。何も変えない")
-    plan.add_argument("--json", action="store_true", help="JSONで表示する")
-    plan.set_defaults(run=plan_command)
+
+    def add(name, run, text):
+        command = commands.add_parser(name, help=text, description=text)
+        command.set_defaults(run=run)
+        return command
+
+    add("check", check_command, "設定、プログラム、隔離、GitHubとClaudeの認証を確かめる")
+    plan = add("plan", plan_command, "次に始めるタスクと、始めないタスクの理由を表示する。何も変えない")
+    run = add("run", run_command, "Dispatcherを動かす")
+    run.add_argument("--once", action="store_true", help="確認を1回だけ行って終わる。始めたWorkerは動き続ける")
+    stop = add("stop", stop_command, "動いているWorkerが終わったら、Dispatcherを終わらせる")
+    stop.add_argument("--now", action="store_true", help="動いているWorkerも止める")
+    add("pause", pause_command, "新しいタスクの開始を止める")
+    add("resume", pause_command, "新しいタスクの開始を再開する")
+    status = add("status", status_command, "全体か、1つのタスクの状態を表示する")
+    status.add_argument("number", type=int, nargs="?", help="Issueの番号")
+    logs = add("logs", logs_command, "最後に動いたWorkerのログを表示する")
+    logs.add_argument("number", type=int, help="Issueの番号")
+    logs.add_argument("--follow", action="store_true", help="Workerが終わるまで、続きを表示する")
+    add("cancel", cancel_command, "1つのWorkerを止める").add_argument("number", type=int, help="Issueの番号")
+    for command in (plan, status):
+        command.add_argument("--json", action="store_true", help="JSONで表示する")
     return top
 
 
@@ -71,6 +317,6 @@ def main(argv=None):
     except configuration.ConfigError as error:
         print(error, file=sys.stderr)
         return 2
-    except (GitHubError, StoreError) as error:
+    except FAILURES as error:
         print(error, file=sys.stderr)
         return 1

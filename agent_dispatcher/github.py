@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-from agent_dispatcher.tasks import READY, Approval, Dependency, Issue, Snapshot
+from agent_dispatcher.tasks import READY, Approval, Comments, Dependency, Issue, Snapshot
 
 API = "https://api.github.com/graphql"
 TIMEOUT = 30
@@ -22,6 +22,7 @@ query($owner: String!, $name: String!, $after: String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         number title body lastEditedAt
+        author { login }
         issueType { name }
         labels(first: 100) { totalCount nodes { name } }
         blockedBy(first: 100) { totalCount nodes { number state stateReason repository { nameWithOwner } } }
@@ -31,6 +32,19 @@ query($owner: String!, $name: String!, $after: String) {
         renamed: timelineItems(last: 1, itemTypes: [RENAMED_TITLE_EVENT]) {
           nodes { ... on RenamedTitleEvent { createdAt } }
         }
+      }
+    }
+  }
+}
+"""
+
+COMMENTS = """
+query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      comments(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { body createdAt author { login } editor { login } }
       }
     }
   }
@@ -54,6 +68,10 @@ def nodes(connection):
     return connection["nodes"]
 
 
+def login(actor):
+    return actor["login"] if actor else None  # None is a deleted account
+
+
 def when(value):
     return datetime.fromisoformat(value) if value else None
 
@@ -63,7 +81,7 @@ def read_issue(node, repository):
     approval = None
     if approvals:
         last = approvals[-1]
-        approval = Approval(last["actor"]["login"] if last["actor"] else None, when(last["createdAt"]))
+        approval = Approval(login(last["actor"]), when(last["createdAt"]))
     changes = [when(node["lastEditedAt"]), *(when(event["createdAt"]) for event in node["renamed"]["nodes"])]
     return Issue(
         number=node["number"],
@@ -82,6 +100,7 @@ def read_issue(node, repository):
             )
             for item in nodes(node["blockedBy"])
         ),
+        author=login(node["author"]),
     )
 
 
@@ -130,4 +149,24 @@ class GitHub:
             branches = {BRANCHES + ref["name"] for ref in nodes(found["refs"])}
             return Snapshot(found["defaultBranchRef"]["name"], tuple(issues.values()), frozenset(branches | pulls))
         except (KeyError, TypeError, AttributeError) as error:
+            raise GitHubError(f"GitHubの返事に、必要な項目がありません: {error}") from None
+
+    def comments(self, number, approvers):
+        """Return the comments that approvers wrote, and only count the others."""
+        owner, name = self.repository.split("/")
+        texts, others, after = [], 0, None
+        try:
+            while True:
+                page = self.query(COMMENTS, owner=owner, name=name, number=number, after=after)["repository"]["issue"]["comments"]
+                for comment in page["nodes"]:
+                    # Somebody with write access can edit the comment of an approver.
+                    people = {login(comment["author"]), login(comment["editor"]) or login(comment["author"])}
+                    if people <= set(approvers):
+                        texts.append(f"{login(comment['author'])}({comment['createdAt']}):\n\n{comment['body']}")
+                    else:
+                        others += 1
+                if not page["pageInfo"]["hasNextPage"]:
+                    return Comments(tuple(texts), others)
+                after = page["pageInfo"]["endCursor"]
+        except (KeyError, TypeError) as error:
             raise GitHubError(f"GitHubの返事に、必要な項目がありません: {error}") from None
