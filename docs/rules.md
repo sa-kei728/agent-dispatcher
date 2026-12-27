@@ -81,7 +81,7 @@ When you add or change a rule, do this in one change:
 2. Correct the list here.
 3. Put what agents must follow every time into [AGENTS.md](../AGENTS.md), in short.
 4. Write down the reason in the pull request. A decision about the design goes to [decisions.md](decisions.md) (Japanese).
-5. If the rule fits every project, bring it to the template too.
+5. If the rule fits every project, bring it to the template too, and only there. Each project [takes it in](#rules-from-the-template) from the template, so neither the rule nor its pull request names the projects that should get it.
 
 When the same mistake happens twice, first look for a test or a setting that prevents it. More text comes second.
 
@@ -89,13 +89,14 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `89c94a3`
+Taken in up to this commit of the template: `ef43139`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/89c94a3...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/ef43139...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
 - Read each change, and put it into the words and files of this project. Do not copy whole files over text that the project has changed.
 - Leave out what does not fit. Ask the user when a new rule contradicts one of this project.
+- When the table of [settings](#8-settings-on-github) changed, make the setting on GitHub too. A merge does not do that.
 - Use a pull request of its own. Correct the commit above in it, and write down what you left out and why.
