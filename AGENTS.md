@@ -4,7 +4,7 @@
 
 ## Project
 
-Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code on each one in isolation, checks the result, and opens a pull request. It is planned in Python 3.12 for Ubuntu 24.04 and WSL2. The code is in `agent_dispatcher/`, once it exists.
+Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code on each one in isolation, checks the result, and opens a pull request. It is planned in Python 3.12 for Ubuntu 24.04 and WSL2. The code is in `agent_dispatcher/`. Run it with `python3 -m agent_dispatcher`.
 
 ## Start and end of work
 
