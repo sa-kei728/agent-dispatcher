@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 状態 | 作業中 |
+| 状態 | 完了 |
 | 対応する要求 | REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-012, REQ-013, REQ-014, REQ-048, REQ-049 |
 | テスト | `tests/test_f02_worker.py`、`tests/test_f04_operation.py`(F02-3からF02-5)、`tests/test_f02_real_claude.py`(F02-1。`REAL_CLAUDE=1`のときだけ、本物のClaude Codeで動く) |
 

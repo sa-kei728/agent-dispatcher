@@ -33,7 +33,7 @@ class WorkerTest(SandboxTest):
         tasks = self.tasks()
         self.assertEqual([tasks[n]["state"] for n in (1, 2, 3)], ["失敗", "失敗", "判断待ち"])
         self.assertEqual(tasks[3]["reason"], "どちらにしますか")
-        self.assertIn("1秒、215トークン、推定0.50ドル", self.command("status", "1")[1])
+        self.assertIn("1秒、215トークン、推定0.50ドル", self.command("status", "1")[1])  # F06-8
         self.assertIn("1秒、不明、推定不明", self.command("status", "2")[1])
 
     def test_f01_5_never_two_workers_for_one_issue(self):

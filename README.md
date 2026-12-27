@@ -1,39 +1,43 @@
-# <Project Name>
+# Agent Dispatcher
 
 [日本語](README.ja.md)
 
-> One sentence: what this project does and who it is for.
+> Picks the GitHub issues that you approved, lets Claude Code work on each one in isolation, checks the result, and opens a pull request.
 
 ## Overview
 
-Describe the problem this project solves and its main features.
+For developers who use Claude Code and want to decide on requirements and reviews, not start every task by hand.
+
+- **You decide.** Only issues with your label `agent:ready` start. Nothing is merged without you.
+- **It checks.** The Dispatcher runs your tests itself and does not trust the report of the agent. What was not checked is at the top of the pull request.
+- **It isolates.** Each agent sees only its own copy of the repository. It gets no GitHub credentials, and only the hosts that you allow.
+- **It stops when it should:** at a question, a failed check, a time or memory limit, or a limit of Claude. Then it says on the issue what you can do.
+
+**Status:** under development. It has not been used on a real repository yet.
 
 ## Getting Started
 
-### Prerequisites
-
-- List what must be installed first. For general development tools, see [docs/tools.md](docs/tools.md).
-
-### Setup
-
-```sh
-# Commands to install and run the project
-```
+You need Ubuntu 24.04, or Windows 11 with WSL2, and a Claude subscription. Follow [Install and Run](docs/install.md).
 
 ## Development
 
+Run these on Linux or WSL2:
+
 ```sh
-# Commands to build, test, and lint
+python3 scripts/run_tests.py    # all tests, at the same time
+python3 scripts/check_docs.py   # links and consistency of the documents
 ```
 
 Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 
 ## Documentation
 
+- [Install and run](docs/install.md)
 - [Development tools](docs/tools.md)
 - [Agent harness](docs/harness.md)
+- In Japanese only: [status](docs/STATUS.md), [requirements](docs/requirements.md), [architecture](docs/architecture.md), [decisions](docs/decisions.md)
 - [Using this template](docs/template-usage.md) (delete after setup)
 
 ## License
 
-State the license, or that the project is not licensed for reuse.
+Not decided yet. Until then, no license to reuse this project is given.

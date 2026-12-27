@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 作業中 |
 | 対応する要求 | REQ-031, REQ-032, REQ-033, REQ-034, REQ-035, REQ-036, REQ-037, REQ-060 |
-| テスト | `tests/test_f05_command.py`、`tests/test_f06_sandbox.py`(F05-6の、動かない隔離) |
+| テスト | `tests/test_f05_command.py`、`tests/test_f05_install.py`(F05-4、F05-5)、`tests/test_f06_sandbox.py`(F05-6の、動かない隔離)。F05-5は、`TARGET_REPOSITORY`に対象リポジトリの複製の場所を入れたときだけ動く |
 
 ## 目的
 
@@ -48,7 +48,7 @@ stop_at_5h_percent = 90
 stop_at_week_percent = 80
 
 [sandbox]
-read = ["~/zephyrproject"]
+read = ["~/zephyrproject", "~/zephyr-sdk-1.0.1", "~/.cmake"]  # ~/.cmakeには、SDKの場所の記録がある
 write = []
 hosts = ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org"]
 
@@ -70,9 +70,12 @@ Claude Codeに必要な通信先は、書かなくても許可します。
 
 ### 常駐
 
-WSL2ではない実機のUbuntu 24.04は、既定の設定(AppArmor)で`bwrap`を止めます。CIでは`kernel.apparmor_restrict_unprivileged_userns`を0にして動かしました。実機でどう許すかは、手順を書くときに決めます。
+WSL2ではない実機のUbuntu 24.04は、既定の設定(AppArmor)で`bwrap`を止めます。手順では、`bwrap`だけに許可を足します。CIも、手順書のコマンドをそのまま実行します。
 
-`docs/`に、Ubuntuでの手順と、Windows 11での手順(WSL2を動かし続けるタスクの登録を含む)を書きます。登録は開発者が行います。
+手順は[インストールと常駐](../ja/install.md)にあります。登録は開発者が行います。
+
+- `scripts/install.sh`が、コミット済みの版を`~/.local/share/agent-dispatcher/`に複製し、systemdのユーザーサービスを置きます。開発中の変更は、もう一度入れるまで効きません。
+- サービスは、設定の誤り(終了コード2)では再起動しません。ほかの失敗では、60秒後に再起動します。
 
 ## 受け入れ条件
 
@@ -91,3 +94,4 @@ F05-2は、手作業で確かめます。
 ## 未決事項
 
 - 配り方。初期は、cloneからのインストールとする。
+- 更新したときに、古い版の複製は残ります。動いているWorkerが使うためです。消す手順は、大きさが問題になったら決めます。

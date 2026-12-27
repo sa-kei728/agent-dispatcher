@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 状態 | 作業中 |
+| 状態 | 完了 |
 | 対応する要求 | REQ-038, REQ-039, REQ-040, REQ-041, REQ-042, REQ-043, REQ-044, REQ-046, REQ-061, REQ-062, REQ-063, REQ-064 |
 | テスト | `tests/test_f06_sandbox.py`、`tests/test_f03_results.py`(F06-3、F06-5)、`tests/test_f04_operation.py`(F06-7、F06-9)、`tests/test_f02_worker.py`(F06-8) |
 

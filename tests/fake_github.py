@@ -19,7 +19,8 @@ def connection(nodes):
 
 
 class FakeGitHub:
-    def __init__(self):
+    def __init__(self, repository=REPOSITORY):
+        self.repository = repository
         self.issues, self.branches, self.pulls, self.requests, self.origin = {}, [], [], [], None
         self.clock = datetime.now(UTC).replace(microsecond=0) - timedelta(days=2)
         self.change_answer = lambda answer: answer
@@ -90,7 +91,7 @@ class FakeGitHub:
             "issueType": {"name": issue["type"]} if issue["type"] else None,
             "labels": connection([{"name": name} for name in issue["labels"]]),
             "blockedBy": connection([
-                {key: item[key] for key in ("number", "state", "stateReason")} | {"repository": {"nameWithOwner": REPOSITORY}}
+                {key: item[key] for key in ("number", "state", "stateReason")} | {"repository": {"nameWithOwner": self.repository}}
                 for item in blockers
             ]),
             "labeled": {"nodes": issue["labeled"][-100:]},
@@ -132,7 +133,7 @@ class FakeGitHub:
     def answer(self, query, variables):
         if query.lstrip().startswith("mutation"):
             return self.write(query, variables["input"])
-        if f"{variables['owner']}/{variables['name']}" != REPOSITORY:
+        if f"{variables['owner']}/{variables['name']}" != self.repository:
             return {"data": {"repository": None}, "errors": [{"type": "NOT_FOUND", "message": "Could not resolve to a Repository"}]}
         opened = [issue for issue in self.issues.values() if issue["state"] == "OPEN"]
         if "pullRequest(number" in query:

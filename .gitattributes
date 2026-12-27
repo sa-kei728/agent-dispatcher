@@ -1,3 +1,5 @@
 * text=auto
 *.sh text eol=lf
 *.ps1 text eol=crlf
+# Some of them run on WSL2 from a folder of Windows, where a CR in the first line stops them.
+*.py text eol=lf
