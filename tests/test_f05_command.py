@@ -152,7 +152,7 @@ class WithoutTerminalTest(SandboxTest):
         self.behaviour({1: {"sleep": 3}})
         run = self.start("run")
         self.addCleanup(run.kill)
-        self.wait_for(lambda: self.calls(1))
+        self.wait_for(lambda: self.calls(1), process=run)
         self.assertTrue(json.loads(self.finish(self.start("status", "--json"))[1])["running"])
         code, out = self.finish(self.start("run"))  # F04-9: a second one
         self.assertEqual(code, 1)
@@ -172,7 +172,7 @@ class WithoutTerminalTest(SandboxTest):
         self.behaviour({1: {"sleep": 60}})
         run = self.start("run")
         self.addCleanup(run.kill)
-        self.wait_for(lambda: self.calls(1))
+        self.wait_for(lambda: self.calls(1), process=run)
         self.assertEqual(self.finish(self.start("stop", "--now"))[0], 0)
         self.assertEqual(self.finish(run, 35)[0], 0)
         self.assertEqual(self.tasks()[1]["state"], "停止")
