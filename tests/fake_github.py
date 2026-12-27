@@ -1,11 +1,12 @@
 """A GitHub API on this computer that knows one repository. It answers the queries of github.py and records every request."""
 
 import json
+import os
 import threading
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-REPOSITORY = "owner/target"
+REPOSITORY = f"owner/target-{os.getpid()}"  # systemd units of two test runs must not have the same name
 TOKEN = "fake-github-token"
 CRITERIA = "### Acceptance Criteria\n\n- [ ] 動く\n"
 
@@ -48,7 +49,7 @@ class FakeGitHub:
 
     def add(self, number, title=None, body=CRITERIA, type="Feature", labels=(), ready_by="boss"):
         self.issues[number] = {
-            "number": number, "title": title or f"題名{number}", "body": body, "lastEditedAt": None, "state": "OPEN",
+            "number": number, "title": title or f"題名{number}", "body": body, "author": "boss", "comments": [], "lastEditedAt": None, "state": "OPEN",
             "stateReason": None, "type": type, "labels": list(labels), "blockers": [], "labeled": [], "renamed": [],
         }  # fmt: skip
         if ready_by:
@@ -77,7 +78,7 @@ class FakeGitHub:
     def node(self, issue):
         blockers = [self.issues[number] for number in issue["blockers"]]
         return {
-            **{key: issue[key] for key in ("number", "title", "body", "lastEditedAt")},
+            **{key: issue[key] for key in ("number", "title", "body", "lastEditedAt")}, "author": {"login": issue["author"]},
             "issueType": {"name": issue["type"]} if issue["type"] else None,
             "labels": connection([{"name": name} for name in issue["labels"]]),
             "blockedBy": connection([
@@ -88,7 +89,17 @@ class FakeGitHub:
             "renamed": {"nodes": issue["renamed"][-1:]},
         }  # fmt: skip
 
+    def comment(self, number, body, by="boss", editor=None):
+        self.issues[number]["comments"].append({
+            "body": body, "createdAt": self.tick(), "author": {"login": by}, "editor": {"login": editor} if editor else None,
+        })  # fmt: skip
+
     def answer(self, variables):
+        if "number" in variables:
+            found, first = self.issues[variables["number"]]["comments"], int(variables["after"] or 0)
+            page = {"pageInfo": {"hasNextPage": first + 100 < len(found), "endCursor": str(first + 100)},
+                    "nodes": found[first : first + 100]}  # fmt: skip
+            return {"data": {"repository": {"issue": {"comments": page}}}}
         if f"{variables['owner']}/{variables['name']}" != REPOSITORY:
             return {"data": {"repository": None}, "errors": [{"message": "Could not resolve to a Repository"}]}
         found = [issue for issue in self.issues.values() if issue["state"] == "OPEN"]

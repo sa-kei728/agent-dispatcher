@@ -69,6 +69,8 @@ Python 3.12の標準ライブラリーだけで作ります。
 | `github.py` | Issue、PR、コメントの読み書き | GitHubのGraphQL API([D-014](decisions.md)) |
 | `workspace.py` | 作業領域の作成、変更の取り出し、push、削除 | `git` |
 | `worker.py` | 隔離したWorkerと検証コマンドの起動、停止、結果の解釈 | `systemd-run`、`srt`、`claude` |
+| `probe.py` | 隔離の中で動き、禁止された操作を試して結果を返す。`worker.py`が渡す | なし |
+| `end.sh` | Workerの終わり方を、systemdがログのフォルダーに書くための命令 | なし |
 | `publish.py` | 検証、秘密の検査、PRの作成 | 上の3つを使う |
 
 別のAIエージェントや別のPCで動かすときは`worker.py`を、別の課題管理を使うときは`github.py`を差し替えます。
@@ -78,11 +80,13 @@ Python 3.12の標準ライブラリーだけで作ります。
 | 場所 | 内容 |
 |---|---|
 | `~/.config/agent-dispatcher/<名前>.toml` | 設定。対象リポジトリの外に置く(REQ-040) |
-| `~/.config/agent-dispatcher/`のトークンのファイル | 本人だけが読める。Workerの隔離の中からは見えない |
+| `~/.config/agent-dispatcher/`のトークンのファイル | 本人だけが読める。隔離の中からは、GitHubのものは見えず、Claudeのものは偽の値に見える |
 | `~/.local/state/agent-dispatcher/<所有者>--<リポジトリ>/state.db` | 状態 |
 | 同じフォルダーの`logs/<Issue番号>/<回>/` | Workerの出力と、検証の結果 |
 | 同じフォルダーの`mirror.git` | Dispatcherだけが使う、対象リポジトリの複製。pushはここから行う |
-| 同じフォルダーの`work/<Issue番号>/` | 作業領域 |
+| 同じフォルダーの`input/<Issue番号>/` | Workerに渡す指示と、隔離の設定。Workerは読むだけ |
+| 同じフォルダーの`work/<Issue番号>/` | 作業領域。`repo`が複製で、ほかにタスク専用の一時フォルダー、キャッシュ、Claude Codeの設定フォルダーがある |
+| `~/.local/state/agent-dispatcher/s/` | `srt`の通信用のソケット。ソケットのパスは107文字までなので、短い場所に置く |
 
 ## タスクの状態
 
@@ -185,6 +189,7 @@ Claude Codeに組み込まれたBashのサンドボックスだけでは足り�
 ## 設計の方針
 
 - **決められる処理にAIを使わない。** 選択、排他、状態、再試行、検証、公開は、Dispatcherの普通のコードで行う。
+- **Workerが書ける場所に、Dispatcherは書かない。** リンクを置かれると、隔離の外のファイルを書き換えてしまうため。Workerに渡すものは、読むだけの場所に置く。
 - **Workerの報告を信じない。** 変更の有無はGitで、テストの結果は検証コマンドで、秘密の有無は検査で確かめる。
 - **開発者の判断が要ることはGitHubに書く。** ローカルの状態がなくなっても、何を許可し、何を判断待ちにしたかが残る。
 - **外とのやり取りを、差し替えて試せるようにする。** 自動テストでは、模擬の`claude`とGitHub、ローカルのGitリポジトリを使う。状態の管理は、本物のプロセスを途中で止めて確かめる。

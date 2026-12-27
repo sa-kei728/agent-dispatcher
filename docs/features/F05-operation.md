@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 作業中 |
 | 対応する要求 | REQ-031, REQ-032, REQ-033, REQ-034, REQ-035, REQ-036, REQ-037, REQ-060 |
-| テスト | `tests/test_f05_command.py` |
+| テスト | `tests/test_f05_command.py`、`tests/test_f06_sandbox.py`(F05-6の、動かない隔離) |
 
 ## 目的
 
@@ -18,7 +18,7 @@
 |---|---|
 | `check` | 設定、必要なプログラムとその版、GitHubとClaudeの認証、隔離が働くことを確かめる |
 | `plan` | 次に開始するタスクと、開始しないタスクの理由を表示する。何も変えない |
-| `run` | Dispatcherを動かす。常駐させるときは、systemdがこれを呼ぶ |
+| `run` | Dispatcherを動かす。常駐させるときは、systemdがこれを呼ぶ。`--once`は、確認を1回だけ行って終わる |
 | `stop` | 新しいタスクを始めず、動いているWorkerが終わったら終了する。`--now`はWorkerも止める |
 | `pause`、`resume` | 新しいタスクの開始を止める、再び始める |
 | `status [番号]` | 全体、または1つのタスクの状態 |
@@ -68,6 +68,8 @@ Claude Codeに必要な通信先は、書かなくても許可します。
 - GitHubのトークンは`~/.config/agent-dispatcher/github-token`に、本人だけが読めるように置きます。`plan`には、対象リポジトリのContents、Issues、Pull requestsの読み取りの権限が要ります。
 
 ### 常駐
+
+WSL2ではない実機のUbuntu 24.04は、既定の設定(AppArmor)で`bwrap`を止めます。CIでは`kernel.apparmor_restrict_unprivileged_userns`を0にして動かしました。実機でどう許すかは、手順を書くときに決めます。
 
 `docs/`に、Ubuntuでの手順と、Windows 11での手順(WSL2を動かし続けるタスクの登録を含む)を書きます。登録は開発者が行います。
 

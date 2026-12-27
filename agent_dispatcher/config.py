@@ -67,6 +67,8 @@ def private_path(value):
 def setting(check, default=MISSING):
     if isinstance(default, dict):
         return field(default_factory=lambda: dict(default), metadata={"check": check})
+    if isinstance(default, Path):  # the home folder is looked up when the configuration is read
+        return field(default_factory=default.expanduser, metadata={"check": check})
     return field(default=default, metadata={"check": check})
 
 

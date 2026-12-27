@@ -1,10 +1,15 @@
 """F05: the configuration and the commands."""
 
 import hashlib
+import json
+import os
+import subprocess
+import sys
 import unittest
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
-from helpers import CONFIG, CommandTest
+from helpers import CONFIG, CommandTest, SandboxTest
 
 from agent_dispatcher.store import State, Store
 
@@ -73,7 +78,7 @@ class PlanCommandTest(CommandTest):
                 for path in self.home.rglob("*")}  # fmt: skip
 
     def store(self):
-        store = Store(self.home / ".local/state/agent-dispatcher/owner--target/state.db")
+        store = Store(self.state / "state.db")
         self.addCleanup(store.close)
         return store
 
@@ -126,6 +131,69 @@ class PlanCommandTest(CommandTest):
         self.github.unlabel(1)
         self.github.label(1)
         self.assertEqual(self.plan(), ([1], {}))
+
+
+class WithoutTerminalTest(SandboxTest):
+    """F05-3: the commands as programs of their own, without a terminal."""
+
+    config = SandboxTest.config + "check_seconds = 10\n"
+
+    def start(self, *args):
+        root = Path(__file__).resolve().parent.parent
+        env = os.environ | {"PYTHONPATH": str(root)}
+        return subprocess.Popen([sys.executable, "-m", "agent_dispatcher", *args], stdin=subprocess.DEVNULL, cwd=self.home, env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)  # fmt: skip
+
+    def finish(self, process, timeout=60):
+        out = process.communicate(timeout=timeout)[0]
+        return process.returncode, out
+
+    def test_f05_3_check_run_status_stop(self):
+        code, out = self.finish(self.start("check"))
+        self.assertEqual((code, out.count("OK ")), (0, 6), out)
+        self.assertEqual(self.finish(self.start("status"))[0], 0)
+        self.assertEqual(self.finish(self.start("stop")), (0, "Dispatcherは動いていません\n"))
+        self.github.add(1)
+        self.behaviour({1: {"sleep": 3}})
+        run = self.start("run")
+        self.addCleanup(run.kill)
+        self.wait_for(lambda: self.calls(1))
+        self.assertTrue(json.loads(self.finish(self.start("status", "--json"))[1])["running"])
+        code, out = self.finish(self.start("run"))  # F04-9: a second one
+        self.assertEqual(code, 1)
+        self.assertIn("もう動いています", out)
+        self.assertEqual(self.finish(self.start("stop"))[0], 0)
+        code, out = self.finish(run)  # waits for the Worker
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.tasks()[1]["state"], "検証中")
+        self.assertEqual(self.finish(self.start("cancel", "9"))[0], 1)
+        self.assertEqual(self.finish(self.start("--config", "none", "check"))[0], 2)
+        self.assertEqual(self.finish(self.start("unknown"))[0], 2)
+
+    def test_f05_3_stop_now(self):
+        self.github.add(1)
+        self.behaviour({1: {"sleep": 60}})
+        run = self.start("run")
+        self.addCleanup(run.kill)
+        self.wait_for(lambda: self.calls(1))
+        self.assertEqual(self.finish(self.start("stop", "--now"))[0], 0)
+        self.assertEqual(self.finish(run, 35)[0], 0)
+        self.assertEqual(self.tasks()[1]["state"], "停止")
+
+    def test_f05_6_old_claude_code(self):
+        self.behaviour(version="2.1.357")
+        self.github.add(1)
+        for command in (["check"], ["run", "--once"]):
+            code, out = self.finish(self.start(*command))
+            self.assertEqual(code, 1)
+            self.assertIn("claudeが古すぎます: 2.1.357。2.1.358以降", out)
+        self.assertEqual(self.tasks(), {})
+
+    def test_f04_8_github_does_not_answer(self):
+        self.github.add(1)
+        self.github.change_answer = lambda answer: b"<html>"
+        self.assertIn("新しいタスクを始めません", self.once())
+        self.assertEqual(self.tasks(), {})
 
 
 if __name__ == "__main__":

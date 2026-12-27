@@ -33,6 +33,7 @@ class Issue:
     approval: Approval | None  # the last time somebody added the label
     changed_at: datetime | None  # the last change of the title or the body
     dependencies: tuple[Dependency, ...]
+    author: str | None
 
     @property
     def rank(self):
@@ -46,6 +47,12 @@ class Snapshot:
     default_branch: str
     issues: tuple[Issue, ...]
     branches: frozenset[str]  # agent branches, and branches of open pull requests
+
+
+@dataclass(frozen=True)
+class Comments:
+    texts: tuple[str, ...]  # from approvers
+    others: int  # how many came from other people
 
 
 @dataclass(frozen=True)

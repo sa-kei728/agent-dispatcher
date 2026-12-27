@@ -6,21 +6,22 @@
 
 ## 現在地
 
-Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)も終わり、8項目すべてが合格しました([結果](phase0.md#確かめること))。設計は`srt`のまま進めます。Phase 2を始めました。`plan`が動き、次は隔離したWorkerの起動です。
+Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)も終わり、8項目すべてが合格しました([結果](phase0.md#確かめること))。設計は`srt`のまま進めます。Phase 2では、`plan`と、隔離したWorkerの起動、停止、ログまで動きます。検証とPRの作成はまだないので、終わったWorkerは`検証中`のまま止まります。
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
 | [F01](features/F01-task-selection.md) | タスクの選択 | 作業中 |
-| [F02](features/F02-worker.md) | Workerの実行 | 未着手 |
+| [F02](features/F02-worker.md) | Workerの実行 | 作業中 |
 | [F03](features/F03-results.md) | 検証とPull Request | 未着手 |
 | [F04](features/F04-state.md) | 状態と異常時の動作 | 未着手 |
 | [F05](features/F05-operation.md) | 設定、CLI、常駐 | 作業中 |
-| [F06](features/F06-security.md) | 隔離、秘密、利用量 | 未着手 |
+| [F06](features/F06-security.md) | 隔離、秘密、利用量 | 作業中 |
 
 ## 次の一手
 
-1. 開発者が、[D-013](decisions.md)を確認し、[PR #1](https://github.com/sa-kei728/agent-dispatcher/pull/1)をマージする。
-2. Phase 2として、F01、F02、F05、F06の最小構成を作る。機能ごとの進み具合は、issue #3(F01)から#8(F06)に書く。
+1. 開発者が、[D-013とD-014](decisions.md)を確認し、[PR #1](https://github.com/sa-kei728/agent-dispatcher/pull/1)、[#9](https://github.com/sa-kei728/agent-dispatcher/pull/9)、[#10](https://github.com/sa-kei728/agent-dispatcher/pull/10)、[#11](https://github.com/sa-kei728/agent-dispatcher/pull/11)を、この順にマージする。
+2. 開発者が、GitHubの読み取りだけのトークンを置く([F05の設定](features/F05-operation.md#設定))。その後、本物のリポジトリで`check`と`plan`を試す。
+3. Phase 3として、検証とPRの作成(F03)を作る。機能ごとの進み具合は、issue #3(F01)から#8(F06)に書く。
 
 ## 開発計画
 
