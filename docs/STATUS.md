@@ -19,9 +19,9 @@ Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承�
 
 ## 次の一手
 
-1. 要求と設計の文書をコミットし、PRで`main`に入れる。
-2. F01からF06のFeatureのIssueと、Phase 0のTaskのIssueを作る。
-3. [Phase 0の手順](phase0.md)に沿って、必要なものを入れ、確かめる。結果で、設計を決め直す。
+1. 要求と設計の[PR #1](https://github.com/sa-kei728/agent-dispatcher/pull/1)をマージする。
+2. [Phase 0の手順](phase0.md)に沿って確かめる([issue #2](https://github.com/sa-kei728/agent-dispatcher/issues/2))。結果で、設計を決め直す。
+3. Phase 2として、F01、F02、F05、F06の最小構成を作る。機能ごとの進み具合は、issue #3(F01)から#8(F06)に書く。
 
 ## 開発計画
 
@@ -48,10 +48,11 @@ Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承�
 
 ## 開発PCに足りないもの
 
-2026-12-27に、開発PCのWSL2(Ubuntu 24.04、CPU 16、メモリ15 GB)を調べた結果です。Phase 0の前に、開発者の了解を得て入れます。
+2026-12-27に、開発PCのWSL2(Ubuntu 24.04、CPU 16、メモリ15 GB)を調べ、入れた結果です。
 
-- ない: Claude Code、`gh`、Node.js、`bubblewrap`、`socat`、`ripgrep`。入れ方は[Phase 0の手順](phase0.md#準備)
+- ない: `gh`、`bubblewrap`、`socat`、`ripgrep`。後の3つはPhase 0に必要で、開発者が入れる([手順](phase0.md#準備))
 - ある: Python 3.12、Git、systemd、`~/zephyrproject`(11 GB)
+- 入れた: Node.js 24.24.0、`srt` 0.0.84、Claude Code 2.1.358。どれも`~/.local`にある
 - 設定: ログアウト後もサービスを続ける設定(linger)は無効。Windowsの`.wslconfig`はない
 
 ## 未解決事項
