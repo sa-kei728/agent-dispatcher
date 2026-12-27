@@ -9,7 +9,7 @@ from agent_dispatcher.github import MARK, GitHubError
 from agent_dispatcher.redact import Rules
 from agent_dispatcher.store import Kind, State
 from agent_dispatcher.tasks import branch_name
-from agent_dispatcher.worker import Check
+from agent_dispatcher.worker import NEWS, Check
 from agent_dispatcher.workspace import ChangesError, WorkspaceError
 
 WAITS = (timedelta(minutes=1), timedelta(minutes=5))  # before a transient failure is tried again. The last one repeats.
@@ -94,7 +94,7 @@ class Publisher:
             self.store.end(number, Kind[stopped])
             return
         work = self.workspaces.folder(number)
-        if "commit" not in run.result:
+        if not run.result.get("commit"):
             try:
                 commit = self.workspaces.take(number, lambda text: self.workers.inside(number, work, text), bool(record.pull))
             except ChangesError as error:
@@ -141,6 +141,12 @@ class Publisher:
         number, run = record.issue, self.store.last_run(record.issue)
         report, work = run.result["report"], self.workspaces.folder(record.issue)
         try:
+            if self.workspaces.has_old_workflows(number, run.result["commit"], snapshot.default_branch):
+                news = self.workers.input(number) / NEWS
+                self.workspaces.take_in(number, snapshot.default_branch, news, lambda text: self.workers.inside(number, work, text))
+                self.store.note(run, commit=None)  # what is pushed must be what was verified
+                self.store.move(number, State.VERIFYING, reason=f"{snapshot.default_branch}のworkflowが変わったので、取り込んで検証し直す")
+                return
             self.workspaces.push(number, run.result["commit"], snapshot.default_branch)
             section = public(pull_section(report, run.result["checks"], run.result["requirements"]), work)
             title = " ".join(((report["pull_request"] or {}).get("title") or record.title).split())
@@ -156,6 +162,8 @@ class Publisher:
             ]  # fmt: skip
             if found:
                 self.github.create_issues(found)
+        except ChangesError as error:
+            self.store.end(number, Kind.CHANGES, str(error))
         except (GitHubError, WorkspaceError) as error:
             if not error.transient:
                 self.store.end(number, Kind.OTHER, f"PRを作れない: {error}")

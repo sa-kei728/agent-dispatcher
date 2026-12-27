@@ -130,10 +130,16 @@ class SandboxTest(CommandTest):
         """End a Worker with the behaviour "wait". Unlike a fixed time, this is right on a slow computer too."""
         (self.state / "work" / str(number) / "claude/go").touch()
 
-    def wait_for(self, condition, seconds=40):
+    def wait_for(self, condition, seconds=40, process=None):
+        """Wait for a condition. When a process ends or the time is over before it holds, fail with what the process printed."""
         deadline = time.monotonic() + seconds
         while not condition():
-            self.assertLess(time.monotonic(), deadline, "waited too long")
+            ended = process and process.poll() is not None
+            if ended or time.monotonic() > deadline:
+                if process:
+                    process.kill()
+                printed = process.communicate()[0] if process else ""
+                self.fail(f"{'the process ended' if ended else 'waited too long'}: {self.tasks()}\n{printed}")
             time.sleep(0.1)
 
     def once(self):

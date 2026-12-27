@@ -2,6 +2,7 @@
 
 import base64
 import os
+import shlex
 import shutil
 import subprocess
 import time
@@ -10,6 +11,7 @@ from agent_dispatcher.tasks import branch_name
 
 TIMEOUT = 300
 BUNDLE_BYTES = 500_000_000
+SAFE_GIT = "git -c core.fsmonitor=false -c core.hooksPath=/dev/null"  # for a folder that belongs to a Worker, in the sandbox
 
 
 class WorkspaceError(Exception):
@@ -25,6 +27,12 @@ class ChangesError(Exception):
 
 
 NETWORK = ("Could not resolve", "unable to access", "Connection", "timed out", "early EOF", "RPC failed", "returned error: 5")
+
+
+def fetch_news(news):
+    """Return the shell command that brings the newer commits of the default branch into the folder of a task."""
+    news = shlex.quote(str(news))
+    return f"if [ -e {news} ]; then {SAFE_GIT} fetch --quiet {news} '+refs/heads/*:refs/remotes/origin/*' || exit 1; fi"
 
 
 def git(*args, token=None):
@@ -72,22 +80,30 @@ class Workspaces:
 
     def prepare(self, number, default_branch, branches, news):
         """Return the folder of a task. An existing one keeps its work, and news gets the newer commits for it."""
-        folder, made, pushed = self.folder(number), f"refs/made/{number}", f"refs/pushed/{number}"
+        folder, pushed = self.folder(number), f"refs/pushed/{number}"
         if not self.mirror.exists():
             git("init", "--quiet", "--bare", "--template=", self.mirror)
-        branch = f"refs/heads/{default_branch}"
-        self.in_mirror("fetch", "--quiet", "--no-tags", self.url, f"+{branch}:{branch}", token=self.token)
-        now = self.commit(branch)
+        now = self._fetch(default_branch)
         news.unlink(missing_ok=True)
         if folder.exists():
-            # Git must not run in this folder outside the sandbox, so the Worker fetches the commits from a file.
-            if self.commit(made) != now:
-                self.in_mirror("bundle", "create", "--quiet", news, branch, f"^{self.commit(made)}")
+            self._write_news(number, default_branch, news)
         else:
             self._make(folder, number, default_branch, pushed if branch_name(number) in branches else None)
-            self.in_mirror("update-ref", made, now)
+            self.in_mirror("update-ref", f"refs/made/{number}", now)
         self.in_mirror("update-ref", f"refs/base/{number}", now)
         return folder
+
+    def _fetch(self, default_branch):
+        """Bring the default branch of the mirror up to date, and return its commit."""
+        branch = f"refs/heads/{default_branch}"
+        self.in_mirror("fetch", "--quiet", "--no-tags", self.url, f"+{branch}:{branch}", token=self.token)
+        return self.commit(branch)
+
+    def _write_news(self, number, default_branch, news):
+        """Write what is new on the default branch since the folder was made. Git must not run there outside the sandbox."""
+        branch, made = f"refs/heads/{default_branch}", self.commit(f"refs/made/{number}")
+        if made != self.commit(branch):
+            self.in_mirror("bundle", "create", "--quiet", news, branch, f"^{made}")
 
     def _make(self, folder, number, default_branch, pushed):
         name = branch_name(number)
@@ -112,7 +128,7 @@ class Workspaces:
 
         Everything that reads the folder runs in the sandbox: the Worker could have made .git a link to another repository.
         """
-        name, safe = branch_name(number), "git -c core.fsmonitor=false -c core.hooksPath=/dev/null"
+        name, safe = branch_name(number), SAFE_GIT
         state = run_inside(f'cd repo && test "$({safe} symbolic-ref HEAD)" = refs/heads/{name} && {safe} status --porcelain | head -n 1000')
         if state is None:
             raise ChangesError(f"作業領域が、{name}のブランチのGitリポジトリではない")
@@ -136,6 +152,26 @@ class Workspaces:
         if has_pull and commit == self.commit(f"refs/pushed/{number}"):
             raise ChangesError("前のPRから、新しいコミットがない")
         return commit
+
+    def has_old_workflows(self, number, commit, default_branch):
+        """Return whether the workflows changed on the default branch, but not in this task.
+
+        Without the permission for workflows, GitHub refuses a branch with a workflow that no other branch has in this version.
+        """
+        now = self._fetch(default_branch)
+        differs = [self.in_mirror("diff", "--name-only", "--no-renames", between, "--", ".github/workflows")
+                   for between in (f"{now}..{commit}", f"{now}...{commit}")]  # fmt: skip
+        return bool(differs[0]) and not differs[1]
+
+    def take_in(self, number, default_branch, news, run_inside):
+        """Merge the default branch into the branch of a task. Safe to repeat. Raises ChangesError when Git cannot do it."""
+        now = self.commit(f"refs/heads/{default_branch}")
+        news.unlink(missing_ok=True)
+        self._write_news(number, default_branch, news)
+        merge = f"{SAFE_GIT} merge --quiet -m {shlex.quote(f'Merge {default_branch}')} {now} || {{ {SAFE_GIT} merge --abort; exit 1; }}"
+        if run_inside(f"cd repo && {fetch_news(news)}\n{merge}") is None:
+            raise ChangesError(f"新しい{default_branch}を取り込めない(競合など)。`retry`すると、Workerが取り込む")
+        self.in_mirror("update-ref", f"refs/base/{number}", now)
 
     def changed_files(self, number, commit):
         """Return the files that differ from where the branch began."""

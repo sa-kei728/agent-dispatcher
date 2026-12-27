@@ -23,11 +23,13 @@ Phase 0(実現性の確認)、Phase 2(最小構成)、Phase 3(自律的な連続
 
 ## 次の一手
 
-Phase 4(最初の適用)の準備中です。runtime-inspector-for-zephyrに、ラベル3種類と最初のIssue 3件([#104](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/104)、[#105](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/105)、[#106](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/106))を作り、開発者の許可を受けて`agent:ready`を付けました。まだ動かしていません。開発PCの設定`zephyr.toml`は、専用のトークンのファイル`github-token-zephyr`を使います。それを置くまで、`check`のGitHubの項目はNGになります。
+Phase 4(最初の適用)の途中です。2026-12-28に、許可を受けた3件をruntime-inspector-for-zephyrで初めて動かしました([結果](#phase-4の最初の実行))。PRができたのは1件です。残りの2件は、作業中に`main`のworkflowが変わったため、pushを拒否されました([issue #25](https://github.com/sa-kei728/agent-dispatcher/issues/25)、[PR #26](https://github.com/sa-kei728/agent-dispatcher/pull/26)で修正)。開発PCのサービス`agent-dispatcher@zephyr`は動いていますが、WSL2の起動時に自動で始まる設定にはしていません。
 
-1. runtime-inspector-for-zephyrだけのGitHubトークンを作り、`github-token-zephyr`に置く(開発者。[手順](ja/install.md#2-トークンを置く))。
-2. `check`を通し、許可した3件を動かして、時間、メモリ、利用枠の増え方を測る。目安として、対象リポジトリのテスト一式は、隔離の外で1回測ると436件で9分32秒だった(2026-12-28、`f52e2e6`、省略2件)。
-3. 測った結果で、[仮の数値](requirements.md)を決め直す。
+1. PR #26の修正を開発PCに入れ、`agent-dispatcher@zephyr`を起動し直す。
+2. [#105](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/105)を`retry`で続ける。`docs/STATUS.md`が`main`と競合するので、Workerが取り込む。24時間の起動回数(3回)を使い切ったので、上限を上げるか、2026-12-29の0時35分を過ぎるまで待つ。
+3. [#106](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/106)の[PR #111](https://github.com/sa-kei728/runtime-inspector-for-zephyr/pull/111)に、レビューの指摘を書いて手直しさせる。F04の受け入れ条件の表が空行で切れていて、`main`とも競合している。レビューの後の続きを、本物で確かめる機会にもなる。
+4. [#104](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/104)の作業を片付ける。別のセッションのPR #110が先に解決したので、続きは要らない。
+5. 測った結果で、[仮の数値](requirements.md)を決め直す。競合した作業の取り込みを自動にするかも決める([F03](features/F03-results.md#未決事項))。
 
 ## 開発計画
 
@@ -68,6 +70,23 @@ Phase 4(最初の適用)の準備中です。runtime-inspector-for-zephyrに、�
 - 1つのタスクは、開始から報告まで15秒から40秒だった。小さな題材なので、Phase 4の見積もりには使えない。
 
 このシナリオでは、レビューの後の続き、マージの後の片付け、利用制限を、本物のGitHubとClaude Codeでは確かめていません。自動テストでは確かめています。
+
+### Phase 4の最初の実行
+
+2026-12-28に、同時に2つまでの設定で動かしました。検証は、文書のチェックとテスト一式です。
+
+| Issue | 型 | Worker | 検証 | メモリの最大 | 結果 |
+|---|---|---|---|---|---|
+| #104 | Bug | 6分 | 10分 | 4.3 GB | 検証は成功。pushを拒否されて失敗。その間に、別のセッションのPR #110が同じ問題を解決した |
+| #105 | Bug | 28分 | 10分 | 4.7 GB | 検証は成功。pushを拒否されて失敗 |
+| #106 | Feature | 13分 | 10分 | 4.4 GB | PR #111ができ、レビュー待ち。省略したテストが未確認として先頭に出た |
+
+- Workerの時間は、検証と同じテスト一式をWorker自身が動かす時間を含む。
+- メモリは、キャッシュを含むcgroupの最大値。上限の6 GBには届かず、PCの空きは11 GBより減らなかった。
+- 利用制限には届かなかった。同じ時間に別のセッションも動いていたので、1件で増える割合は分けられなかった。
+- 3件とも、終わったときには`docs/STATUS.md`が`main`と競合していた。#104は、PR #110が変えたほかの2ファイルも競合した。
+- 許可のないIssueが1件、作業中に見つけた課題として登録された(#112)。
+- 別のセッションが同じIssueに取りかかるのを防ぐ仕組みはない。
 
 ## 開発PCの準備
 

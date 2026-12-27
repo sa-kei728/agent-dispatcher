@@ -14,6 +14,7 @@ from pathlib import Path
 
 from agent_dispatcher.config import CONFIG_DIR, PRIVATE, STATE_DIR, ConfigError, read_token
 from agent_dispatcher.store import Kind
+from agent_dispatcher.workspace import fetch_news
 
 HERE = Path(__file__).resolve().parent
 CLAUDE_HOST = "api.anthropic.com"
@@ -149,8 +150,8 @@ class Workers:
         return self.state / "logs" / str(run.issue) / str(run.id)
 
     def check_logs(self, run, place, check):
-        """The folder for one verification command. After a change of the configuration it is another one."""
-        words = json.dumps([check.name, check.command, check.not_run])
+        """The folder for one verification command. For another commit or configuration it is another one."""
+        words = json.dumps([check.name, check.command, check.not_run, run.result.get("commit")])
         return self.logs(run) / f"verify-{place}-{hashlib.sha256(words.encode()).hexdigest()[:8]}"
 
     def socket_folder(self, number):
@@ -261,9 +262,8 @@ class Workers:
         folder = self.input(run.issue)
         go_on = ("--resume", session) if session else ()
         claude = self.claude(folder / "prompt.txt", *go_on, "--json-schema", json.dumps(REPORT_SCHEMA))
-        news, repo = folder / NEWS, shlex.quote(str(work / "repo"))
-        fetch = f"if [ -e {news} ]; then git fetch --quiet {news} '+refs/heads/*:refs/remotes/origin/*' || exit 1; fi"
-        self._start(self.logs(run), run.issue, self.command(run.issue, work, f"cd {repo} && {fetch}\n{claude}"), work)
+        inside = f"cd {shlex.quote(str(work / 'repo'))} && {fetch_news(folder / NEWS)}\n{claude}"
+        self._start(self.logs(run), run.issue, self.command(run.issue, work, inside), work)
 
     def launch_check(self, run, work, place, check):
         """Start one verification command, with the same limits as a Worker but without any credentials."""
