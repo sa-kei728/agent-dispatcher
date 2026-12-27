@@ -20,6 +20,7 @@ Workerは、systemdの一時的なユニットの中の`srt`の中で、`claude 
 - 対象リポジトリの設定、`CLAUDE.md`、スキルを読み込みます(`--setting-sources project`)。開発者個人の設定とメモリは読み込みません。
 - Claude Codeの設定フォルダーは、Worker専用のものを使います。
 - 出力は`stream-json`で受け取り、そのままログに残します。
+- 失敗かどうかは、終了コードと、結果の`is_error`で判断します。認証が拒まれたときも、結果の`subtype`は`success`だったためです([Phase 0](../phase0.md#項目4の途中の結果))。
 
 ### 指示
 

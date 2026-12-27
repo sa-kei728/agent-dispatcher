@@ -24,7 +24,7 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 
 <!-- Add the commands to test and lint with the first code. -->
 
-- Check the setup (from Windows): `wsl -d Ubuntu-24.04 -- bash -lc "exec 2>&1; command -v bwrap socat rg node srt claude; ls ~/.config/agent-dispatcher/claude-token"`. It prints seven paths. Never print what is in the token file.
+- Check the setup (from Windows): `wsl -d Ubuntu-24.04 -- bash -lc "exec 2>&1; command -v bwrap socat rg node srt claude; grep -l ^sk-ant-oat ~/.config/agent-dispatcher/claude-token"`. It prints seven paths. The last one is missing when the file holds something other than a token, such as the login code from the browser. Never print what is in the token file.
 - Check the plugin: `claude plugin list` shows `pstack@pstack-jp` as enabled.
 
 ## Working rules
