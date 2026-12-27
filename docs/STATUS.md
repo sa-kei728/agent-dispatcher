@@ -6,7 +6,7 @@
 
 ## 現在地
 
-Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)は、8項目のうち1から3(隔離、Zephyrのテスト、時間とメモリの上限)が合格しました。項目4は、隔離の中でのClaude Codeの起動と、スキルの読み込みまで確かめました。残りには、Claudeのトークンが要ります。実装はまだありません。
+Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承認しました。Phase 0(実現性の確認)も終わり、8項目すべてが合格しました([結果](phase0.md#確かめること))。設計は`srt`のまま進めます。実装はまだありません。
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
@@ -19,10 +19,9 @@ Phase 1(要求分析と設計)が終わり、開発者が要求と設計を承�
 
 ## 次の一手
 
-1. 開発者が、Claudeのトークンを置く([手順](phase0.md#準備))。今あるファイルの中身は、トークンではなく認証コード。
-2. 開発者が、[PR #1](https://github.com/sa-kei728/agent-dispatcher/pull/1)をマージする。
-3. [Phase 0](phase0.md)の項目4から8を確かめる([issue #2](https://github.com/sa-kei728/agent-dispatcher/issues/2))。1の後に始められる。結果で、設計を決め直す。
-4. Phase 2として、F01、F02、F05、F06の最小構成を作る。機能ごとの進み具合は、issue #3(F01)から#8(F06)に書く。
+1. 開発者が、[D-013](decisions.md)を確認し、[PR #1](https://github.com/sa-kei728/agent-dispatcher/pull/1)をマージする。
+2. 開発者が、利用枠の使用割合で起動を止める要求を加えるか決める([F06の未決事項](features/F06-security.md#未決事項))。
+3. Phase 2として、F01、F02、F05、F06の最小構成を作る。機能ごとの進み具合は、issue #3(F01)から#8(F06)に書く。
 
 ## 開発計画
 
@@ -61,7 +60,7 @@ WSL2のUbuntu 24.04で使います。pstackだけは、Claude Codeを使うPCに
 | `~/zephyrproject`とZephyr SDK | Phase 0の項目2、3と、Phase 4 | [runtime-inspectorのF01](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/features/F01-connection.md)の手順 | 開発者 |
 | pstackのプラグイン | いつでも。なくても作業はできる | [harness.md](ja/harness.md#導入) | 開発者 |
 
-今の開発PCには、Claudeのトークンのほかはすべてあります(2026-12-27)。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は無効で、Windowsの`.wslconfig`はありません。
+今の開発PCには、すべてあります(2026-12-27)。Claudeのトークンの期限は、発行から1年です。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は無効で、Windowsの`.wslconfig`はありません。
 
 ## 未解決事項
 

@@ -19,8 +19,9 @@ Workerは、systemdの一時的なユニットの中の`srt`の中で、`claude 
 - 権限モードは`auto`とし、確認が必要な操作は、答える人がいないので拒みます(`--permission-prompts none`)。
 - 対象リポジトリの設定、`CLAUDE.md`、スキルを読み込みます(`--setting-sources project`)。開発者個人の設定とメモリは読み込みません。
 - Claude Codeの設定フォルダーは、Worker専用のものを使います。
+- Claude Codeは2.1.358以降とします。Phase 0で確かめた版です。古ければ、`check`が誤りとして示します。
 - 出力は`stream-json`で受け取り、そのままログに残します。
-- 失敗かどうかは、終了コードと、結果の`is_error`で判断します。認証が拒まれたときも、結果の`subtype`は`success`だったためです([Phase 0](../phase0.md#項目4の途中の結果))。
+- 失敗かどうかは、終了コードと、結果の`is_error`で判断します。認証が拒まれたときも、結果の`subtype`は`success`だったためです([Phase 0](../phase0.md#項目4から8の結果))。
 
 ### 指示
 
@@ -33,7 +34,7 @@ Workerに渡す指示は、次の内容です。対象リポジトリのルー�
 
 ### 報告
 
-終わるときに、決めた形式のJSONで報告させます(`--json-schema`)。
+終わるときに、決めた形式のJSONで報告させます(`--json-schema`)。報告は、出力の最後の行の`structured_output`に入ります。
 
 | 項目 | 内容 |
 |---|---|
@@ -66,6 +67,4 @@ Workerに渡す指示は、次の内容です。対象リポジトリのルー�
 
 ## 未決事項
 
-- Claude Codeの最低の版。使う機能の中で新しいものは`--permission-prompts`(2.1.259)。Phase 0で決める。
-- `--json-schema`と`stream-json`を一緒に使えるか。使えなければ、報告を作業領域のファイルに書かせる。Phase 0で確かめる。
-- `auto`で必要なコマンドが拒まれないか。拒まれるなら、隔離の中に限り`bypassPermissions`を使う。Phase 0で確かめる。
+- `auto`で必要なコマンドが拒まれないか。Phase 0の小さな作業では0件だった。Phase 4で、拒まれた操作(`permission_denials`)を数える。多ければ、隔離の中に限り`bypassPermissions`を使う。
