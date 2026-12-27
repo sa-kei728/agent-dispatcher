@@ -66,7 +66,7 @@ Claude Codeに必要な通信先は、書かなくても許可します。
 
 - `sandbox`の`read`と`write`には、ホームフォルダーの全体や、認証情報のあるフォルダー(`~/.ssh`など)を書けません。
 - `secret_patterns`に、秘密とみなす形式を正規表現で加えられます(F06)。
-- GitHubのトークンは`~/.config/agent-dispatcher/github-token`に、本人だけが読めるように置きます。対象リポジトリだけの、Contents、Issues、Pull requestsの権限が要ります。`plan`だけなら読み取り、`run`には書き込みです。
+- GitHubのトークンは`~/.config/agent-dispatcher/github-token`に、本人だけが読めるように置きます。対象リポジトリだけの、Contents、Issues、Pull requestsの権限が要ります。`plan`だけなら読み取り、`run`には書き込みです。対象リポジトリが2つ以上なら、`github_token_file`で、設定ごとに別のファイルを指定します。
 
 ### 常駐
 
