@@ -121,8 +121,9 @@ stateDiagram-v2
   verifying --> decision: 秘密らしい文字列を検出
   verifying --> stopped: 停止の操作、許可の取り消し
   publishing --> publishing: 一時的な障害(上限まで)
+  publishing --> verifying: 既定のブランチのworkflowが変わったので、取り込んだ
   publishing --> review: PRを作成
-  publishing --> failed: 再試行の上限、拒まれた
+  publishing --> failed: 再試行の上限、拒まれた、取り込めない
   limited --> running: 解除時刻を過ぎた
   limited --> stopped: 停止の操作、許可の取り消し
   review --> done: マージ

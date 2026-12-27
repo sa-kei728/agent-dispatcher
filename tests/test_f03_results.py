@@ -244,6 +244,62 @@ class ResultsTest(Base):
         self.assertIn("PRを作れない", self.until(1, "失敗")["reason"])
         self.assertEqual(self.git("rev-parse", "agent/issue-1"), before)
 
+    def new_main(self, **files):
+        for name, text in files.items():
+            path = self.origin / {"workflow": ".github/workflows/ci.yml", "a": "a.txt", "work": "work.txt"}[name]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "--message=newer main")
+
+    def refuse_other_workflows(self):
+        """Do what GitHub does with a token that has no permission for workflows."""
+        self.new_main(workflow="old\n")
+        hook = self.origin / ".git/hooks/update"
+        hook.write_text('#!/bin/sh\ngit diff --quiet main "$3" -- .github/workflows || { echo "without workflow scope"; exit 1; }\n')
+        hook.chmod(0o755)
+        self.write_config('requirement_files = ["a.txt"]\n' + self.config + verify("tests", "git rev-parse HEAD >> ../tmp/seen"))
+
+    def verified(self):
+        return (self.state / "work/1/tmp/seen").read_text(encoding="utf-8").split()
+
+    def test_f03_11_workflows_that_changed_on_the_default_branch(self):
+        self.refuse_other_workflows()
+        self.github.add(1)
+        self.once()
+        self.new_main(workflow="new\n", a="newer\n")
+        self.crash_after(workspace.Workspaces, "take_in")
+        self.assertEqual(self.tasks()[1]["state"], "公開中")
+        self.until(1, "レビュー待ち")
+        first, last = self.verified()
+        self.assertEqual(self.git("rev-parse", "agent/issue-1").strip(), last)  # what is published was verified
+        self.assertIn(first, self.git("rev-list", last))
+        self.assertEqual(self.git("diff", "--name-only", "main", last), "work.txt\n")
+        self.assertEqual(len(self.tasks()[1]["runs"]), 1)  # without another Worker
+        self.assertNotIn("要求を定めたファイル", self.github.pulls[0]["body"])
+
+    def test_f03_11_a_conflict_goes_back_to_the_worker(self):
+        self.refuse_other_workflows()
+        self.github.add(1)
+        self.once()
+        self.new_main(workflow="new\n", work="other\n")
+        task = self.until(1, "失敗")
+        self.assertEqual((task["kind"], self.refs()), ("変更の不備", {"main"}))
+        self.assertIn("取り込めない", task["reason"])
+        self.behaviour({1: {"shell": "test -z \"$(git status --porcelain)\" && git merge --quiet -X ours origin/main"}})
+        self.command("retry", "1")
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.git("show", "agent/issue-1:work.txt"), "1\n")
+
+    def test_f03_11_a_workflow_that_the_worker_changed(self):
+        self.refuse_other_workflows()
+        self.github.add(1)
+        self.behaviour({1: {"shell": COMMIT.format("x", ".github/workflows/ci.yml")}})
+        self.once()
+        self.new_main(a="newer\n")
+        self.assertIn("without workflow scope", self.until(1, "失敗")["reason"])
+        self.assertEqual((len(self.verified()), self.refs()), (1, {"main"}))
+
     def test_f06_3_only_the_branch_of_the_task(self):
         self.github.add(1)
         shell = (
