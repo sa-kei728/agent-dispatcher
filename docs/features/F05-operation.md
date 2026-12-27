@@ -44,6 +44,8 @@ starts_per_day = 3
 waiting_for_review = 3
 task_minutes = 60
 memory_gb = 6
+stop_at_5h_percent = 90
+stop_at_week_percent = 80
 
 [sandbox]
 read = ["~/zephyrproject"]
