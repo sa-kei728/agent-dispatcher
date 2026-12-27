@@ -4,7 +4,12 @@
 
 ## Project
 
-<!-- One or two sentences: what this project is, and the main technologies. -->
+Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code on each one in isolation, checks the result, and opens a pull request. It is planned in Python 3.12 for Ubuntu 24.04 and WSL2. There is no code yet.
+
+## Start and end of work
+
+- Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`.
+- End: update `docs/STATUS.md`.
 
 ## Commands
 
@@ -26,8 +31,8 @@
 
 ## Documentation
 
-- English is the source of truth: `README.md` and `docs/*.md`.
-- Japanese translations are `README.ja.md` and `docs/ja/*.md`, with the same file names as the English documents.
-- When you change a document, update its translation in the same change.
+- `docs/STATUS.md`, `docs/requirements.md`, `docs/requirements-review.md`, `docs/phase0.md`, `docs/architecture.md`, `docs/decisions.md`, and `docs/features/` are in Japanese only.
+- For `README.md` and all other files in `docs/`, English is the source of truth. Japanese translations are `README.ja.md` and `docs/ja/*.md`, with the same file names as the English documents.
+- When you change a document that has a translation, update the translation in the same change.
 - For Japanese readers, start from `README.ja.md` and `docs/ja/`.
 - This file is English only.
