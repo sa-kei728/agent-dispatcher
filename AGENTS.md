@@ -42,7 +42,7 @@ Run the first two on Linux or WSL2, in the repository.
 - Never commit secrets, credentials, or personal data.
 - `docs/rules.md` lists every rule, and holds the ones for versions, releases, updates, and the settings on GitHub. Read it before you do such work. When a rule or a setting changes, update it in the same change.
 - Never move or delete a tag of a release. If something fails after the tag, fix it and use the next version.
-- When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`, in words that fit every project. If a rule makes sense only here, say so instead.
+- When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`, in words that fit every project. If a rule makes sense only here, say so instead. Do not bring it to other projects yourself: each one takes it in from the template.
 
 ## Documentation
 
