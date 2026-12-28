@@ -45,7 +45,9 @@ sudo systemctl reload apparmor
 | `~/.config/agent-dispatcher/`のファイル | 内容 |
 |---|---|
 | `claude-token` | `claude setup-token`が表示するトークン。`sk-ant-oat`で始まる |
-| `github-token` | 対象リポジトリだけの[fine-grained token](https://github.com/settings/personal-access-tokens/new)。Contents、Issues、Pull requestsの読み書きの権限を付ける |
+| `github-token` | 対象リポジトリだけの[fine-grained token](https://github.com/settings/personal-access-tokens/new?name=agent-dispatcher&description=Agent+Dispatcher&expires_in=90&contents=write&issues=write&pull_requests=write)。Contents、Issues、Pull requestsの読み書きの権限を付ける |
+
+リンクを開くと、名前、権限、90日の期限が入力済みになります。リポジトリだけは、GitHubの仕組みで入力済みにできません。**Repository access**で**Only select repositories**を選び、対象リポジトリを選んでください。期限が切れる前に、新しいトークンを作ります。
 
 ファイルごとに1回実行します。貼った内容は画面に出ません。
 

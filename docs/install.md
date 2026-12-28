@@ -45,7 +45,9 @@ This lets every program of your account use `bwrap`. It is less than turning the
 | File in `~/.config/agent-dispatcher/` | What it is |
 |---|---|
 | `claude-token` | The token that `claude setup-token` prints. It starts with `sk-ant-oat` |
-| `github-token` | A [fine-grained token](https://github.com/settings/personal-access-tokens/new) for the target repository only, with read and write access to Contents, Issues, and Pull requests |
+| `github-token` | A [fine-grained token](https://github.com/settings/personal-access-tokens/new?name=agent-dispatcher&description=Agent+Dispatcher&expires_in=90&contents=write&issues=write&pull_requests=write) for the target repository only, with read and write access to Contents, Issues, and Pull requests |
+
+The link fills in the name, the permissions, and an expiration of 90 days. GitHub cannot fill in the repository: under **Repository access**, choose **Only select repositories** and then the target repository. Make a new token before the old one expires.
 
 Run this once for each file. It does not show what you paste:
 
