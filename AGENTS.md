@@ -11,7 +11,7 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 - Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`.
 - On the first request of a session, run the check under [Commands](#commands). If something is missing, say so at the top of your first reply, with the command that installs it from the table in `docs/STATUS.md` (`開発PCの準備`), and say who has to run it. Then go on with the work that does not need it. If nothing is missing, do not mention it.
 - Start, and before each new task: look for new rules in the template, and take them in as `docs/rules.md` says under "Rules from the template". Tell the user what you took in and what you left out. Also look for an open issue `定期点検` (monthly inspection), and tell the user when there is one.
-- End: update `docs/STATUS.md`. Keep `次の一手` a numbered list, with the next step first.
+- End: correct the current state and the next step in `docs/STATUS.md` when they changed. Keep `次の一手` a numbered list, with the next step first.
 
 ## How far to go without asking
 
@@ -38,6 +38,7 @@ Run the first two on Linux or WSL2, in the repository.
 - Before you add or change a requirement, and when you review the requirements, follow `.claude/skills/refine-requirements/SKILL.md`. Keep the nine indicators in `docs/requirements.md` up to date.
 - Record each bug, feature, and piece of work that you leave for later as a GitHub issue with the type `Bug`, `Feature`, or `Task`, as `.claude/skills/track-work/SKILL.md` says.
 - Leave an issue with the label `agent:ready`, and the pull request from its branch `agent/issue-<number>`, to the Agent Dispatcher. It starts an agent of its own for them, so your work would be done twice. Look at the labels before you start on an issue. You may comment, review, and merge as the other rules say, but do not commit to that branch or open a second pull request. Take such an issue over only when the user asks for it, and remove the label first. This rule is not for the agent that the Dispatcher started for the issue.
+- Several changes are often open at the same time, so do not make each of them add to the same place of a file. Write each decision in a file of its own, `docs/decisions/D-<number>.md`, with the number of its issue and not the next free number. Do not add new decisions to `docs/decisions.md`. `docs/rules.md` says more under "Records of changes".
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
 - When all open work waits for something outside the project, such as an answer, do not only report the wait. Review the requirements and propose what to do next, as step 7 of `.claude/skills/refine-requirements/SKILL.md` says.
 - Use the sections of `.github/pull_request_template.md` for every pull request.
@@ -49,7 +50,7 @@ Run the first two on Linux or WSL2, in the repository.
 
 ## Documentation
 
-- `docs/STATUS.md`, `docs/requirements.md`, `docs/requirements-review.md`, `docs/phase0.md`, `docs/architecture.md`, `docs/decisions.md`, and `docs/features/` are in Japanese only.
+- `docs/STATUS.md`, `docs/requirements.md`, `docs/requirements-review.md`, `docs/phase0.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/decisions/`, and `docs/features/` are in Japanese only.
 - For `README.md` and all other files in `docs/`, English is the source of truth. Japanese translations are `README.ja.md` and `docs/ja/*.md`, with the same file names as the English documents.
 - When you change a document that has a translation, update the translation in the same change.
 - For Japanese readers, start from `README.ja.md` and `docs/ja/`.

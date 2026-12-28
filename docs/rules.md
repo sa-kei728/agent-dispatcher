@@ -15,6 +15,7 @@ Agents read [AGENTS.md](../AGENTS.md) every time, so a rule that they must follo
 | When all open work waits for something outside the project, review the requirements and propose what to do next | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) |
 | Record bugs, features, and later work as issues with a type | [`track-work`](../.claude/skills/track-work/SKILL.md) |
 | Leave issues with the label `agent:ready`, and their pull requests, to the Agent Dispatcher | [Issues of the Agent Dispatcher](#issues-of-the-agent-dispatcher) |
+| Write each decision in a file of its own, named after its issue | [Records of changes](#records-of-changes) |
 | Set a feature to `完了` only when tests name every acceptance condition and have passed | [AGENTS.md](../AGENTS.md) |
 
 ### Issues of the Agent Dispatcher
@@ -26,6 +27,15 @@ The Agent Dispatcher is a program that starts an agent for each issue that the u
 - When the pull request needs a correction, write it as a review comment, and ask the user whether to approve the rework. The Dispatcher starts it when the label is taken off and put on again.
 - Take the issue over only when the user asks for it. Remove the label first, so that the Dispatcher stops.
 - The agent that the Dispatcher started for an issue works on that issue as usual.
+
+### Records of changes
+
+When several changes are open at the same time and each one adds to the end of the same list, every merge makes the others conflict. Two of them also take the same next number. So give each change a place of its own.
+
+- **Decisions:** one file for each, `docs/decisions/D-<number>.md`, in Japanese. The number is that of the issue. Without an issue, or when that number is taken, use the number of the pull request. Several decisions of one issue go into the same file.
+- Do not keep a list of these files in another document. The folder is the list.
+- D-001 to D-017 keep their place in [decisions.md](decisions.md) and their numbers. Only new ones go into the folder.
+- This project has no work log. The issue and its pull request say what was done. Correct the current state and the next step in [STATUS.md](STATUS.md) only when they changed.
 
 ## 2. Pull requests
 
@@ -94,7 +104,7 @@ When you add or change a rule, do this in one change:
 1. Correct the place that holds the details, or this document if there is none.
 2. Correct the list here.
 3. Put what agents must follow every time into [AGENTS.md](../AGENTS.md), in short.
-4. Write down the reason in the pull request. A decision about the design goes to [decisions.md](decisions.md) (Japanese).
+4. Write down the reason in the pull request. Write a decision about the design as [Records of changes](#records-of-changes) says.
 5. If the rule fits every project, bring it to the template too, and only there. Each project [takes it in](#rules-from-the-template) from the template, so neither the rule nor its pull request names the projects that should get it.
 
 When the same mistake happens twice, first look for a test or a setting that prevents it. More text comes second.
@@ -103,10 +113,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `328485a`
+Taken in up to this commit of the template: `9159150`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/328485a...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/9159150...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
