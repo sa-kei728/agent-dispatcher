@@ -70,7 +70,7 @@ approvers = ["your-github-account"]
 
 [limits]
 workers = 2
-starts_per_day = 20
+starts_per_day = 40
 
 [[verify]]
 name = "tests"

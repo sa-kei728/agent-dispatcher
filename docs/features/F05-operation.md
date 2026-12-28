@@ -40,7 +40,7 @@ requirement_files = ["docs/requirements.md"]
 
 [limits]
 workers = 2
-starts_per_day = 20
+starts_per_day = 40
 waiting_for_review = 3
 task_minutes = 60
 memory_gb = 6

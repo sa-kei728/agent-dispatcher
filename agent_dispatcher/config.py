@@ -88,7 +88,7 @@ HOST = text(r"(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}", "example.comã
 @dataclass(frozen=True)
 class Limits:
     workers: int = setting(number(1, 16), 2)
-    starts_per_day: int = setting(number(1, 100), 20)
+    starts_per_day: int = setting(number(1, 100), 40)
     waiting_for_review: int = setting(number(1, 100), 3)
     task_minutes: int = setting(number(1, 1440), 60)
     memory_gb: int = setting(number(1, 1024), 6)

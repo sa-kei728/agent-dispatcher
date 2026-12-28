@@ -11,6 +11,7 @@ from pathlib import Path
 
 from helpers import CONFIG, CommandTest, SandboxTest
 
+from agent_dispatcher import config
 from agent_dispatcher.store import Kind, State
 
 
@@ -61,6 +62,10 @@ class ConfigTest(CommandTest):
         self.assertNotIn("secret", err)
         (self.folder / "github-token").unlink()
         self.assertEqual(self.command("plan")[0], 2)
+
+    def test_starts_per_day_without_a_setting(self):
+        self.write_config(CONFIG)
+        self.assertEqual(config.load(config.find(None)).limits.starts_per_day, 40)
 
     def test_choosing_a_configuration(self):
         self.assertEqual(self.command("--config", "none", "plan")[0], 2)
