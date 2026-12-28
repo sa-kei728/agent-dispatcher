@@ -86,7 +86,11 @@ Create the labels in the target repository:
 gh label create "agent:ready" --repo owner/name --color 0E8A16 --description "Approved for the Agent Dispatcher"
 gh label create "priority:high" --repo owner/name
 gh label create "priority:low" --repo owner/name
+gh label create "agent:chat" --repo owner/name --color 1D76DB --description "An agent in a chat session works on it"
+gh label create "needs:user" --repo owner/name --color D93F0B --description "Waits for an answer of the user"
 ```
+
+The Dispatcher does not read the last two. The agents in chat sessions use them, as [Who works on what](rules.md#who-works-on-what) says.
 
 All settings are in [F05](features/F05-operation.md) (Japanese). Then try it. Neither command changes anything on GitHub:
 
