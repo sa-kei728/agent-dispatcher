@@ -15,7 +15,7 @@ from agent_dispatcher.github import API, GitHub, GitHubError
 from agent_dispatcher.loop import Dispatcher, Lock, say
 from agent_dispatcher.store import Store, StoreError
 from agent_dispatcher.tasks import READY, make_plan
-from agent_dispatcher.worker import IsolationError, Workers, program, read_events, version
+from agent_dispatcher.worker import Check, IsolationError, Workers, program, read_events, version
 from agent_dispatcher.workspace import Workspaces
 
 CHECK = 0  # no issue has this number, so check can use its folders
@@ -244,6 +244,7 @@ def describe_run(row):
     return {
         "run": number, "started_at": started, "ended_at": ended, "seconds": result.get("seconds"),
         "tokens": sum(counts) if counts else None, "dollars": result.get("dollars"), "report": result.get("report"),
+        "checks": result.get("checks"),
     }  # fmt: skip
 
 
@@ -299,6 +300,9 @@ def status_command(config, args):
         for run in task["runs"] if args.number is not None else ():
             print(f"  {run['run']}回目: {run['started_at'][:19]}開始、{shown(run['seconds'], '{:.0f}秒')}、"
                   f"{shown(run['tokens'], '{:,}トークン')}、推定{shown(run['dollars'], '{:.2f}ドル')}")  # fmt: skip
+            for check in run["checks"] or ():
+                if check.get("first") and check["result"] != Check.FAILED:  # the reason of a failure is already above
+                    print(f"    検証「{check['name']}」: やり直しで{check['result']}、1回目は{check['first']}")
     return 0
 
 

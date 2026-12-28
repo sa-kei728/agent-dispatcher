@@ -102,8 +102,15 @@ class Check:
     name: str
     result: str  # one of the three below
     detail: str = ""
+    first: str = ""  # why the first run failed, when this is the result of the second
 
     PASSED, SKIPPED, FAILED = "成功", "未確認", "失敗"
+    TIME, MEMORY = "時間切れ", "メモリ不足"
+
+    @property
+    def may_run_again(self):
+        """A second run after a limit would most likely end the same way, and take as long."""
+        return self.result == self.FAILED and self.detail not in (self.TIME, self.MEMORY)
 
 
 def search_path():
@@ -156,10 +163,10 @@ class Workers:
     def logs(self, run):
         return self.state / "logs" / str(run.issue) / str(run.id)
 
-    def check_logs(self, run, place, check):
-        """The folder for one verification command. For another commit or configuration it is another one."""
+    def check_logs(self, run, place, check, again):
+        """The folder for one run of a verification command. For another commit or configuration it is another one."""
         words = json.dumps([check.name, check.command, check.not_run, run.result.get("commit")])
-        return self.logs(run) / f"verify-{place}-{hashlib.sha256(words.encode()).hexdigest()[:8]}"
+        return self.logs(run) / f"verify-{place}-{hashlib.sha256(words.encode()).hexdigest()[:8]}{'-again' if again else ''}"
 
     def socket_folder(self, number):
         """The TMPDIR of srt. The path of a Unix socket has at most 107 characters, so this one is short."""
@@ -272,10 +279,10 @@ class Workers:
         inside = f"cd {shlex.quote(str(work / 'repo'))} && {fetch_news(folder / NEWS)}\n{claude}"
         self._start(self.logs(run), run.issue, self.command(run.issue, work, inside), work)
 
-    def launch_check(self, run, work, place, check):
+    def launch_check(self, run, work, place, check, again=False):
         """Start one verification command, with the same limits as a Worker but without any credentials."""
         inside = f"cd {shlex.quote(str(work / 'repo'))} && exec bash -c {shlex.quote(check.command)} 2>&1 < /dev/null"
-        self._start(self.check_logs(run, place, check), run.issue, self.command(run.issue, work, inside, with_token=False), work)
+        self._start(self.check_logs(run, place, check, again), run.issue, self.command(run.issue, work, inside, with_token=False), work)
 
     def inside(self, number, work, text):
         """Run a short shell command in the sandbox. Return its output, or None when it fails."""
@@ -330,14 +337,14 @@ class Workers:
             return Outcome(Kind.LOST, "結果を残さずに消えた")
         return read_outcome(end, self.logs(run) / "output", self.config.limits)
 
-    def check(self, run, place, check):
+    def check(self, run, place, check, again=False):
         """Return the Check of a verification command that has ended, or None when there is no result."""
-        logs = self.check_logs(run, place, check)
+        logs = self.check_logs(run, place, check, again)
         end = read_end(logs)
         if not end:
             return None
         if end.result != "success":
-            why = {"timeout": "時間切れ", "oom-kill": "メモリ不足"}.get(end.result, f"終了コード{end.status}")
+            why = {"timeout": Check.TIME, "oom-kill": Check.MEMORY}.get(end.result, f"終了コード{end.status}")
             return Check(check.name, Check.FAILED, why)
         if check.not_run:
             with open(logs / "output", encoding="utf-8", errors="replace") as lines:

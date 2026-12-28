@@ -78,6 +78,8 @@ command = "python3 -m unittest discover tests"
 not_run = "skipped="
 ```
 
+A command under `[[verify]]` that fails runs once more, on the unchanged commit. If it passes then, the pull request says so at the top.
+
 Create the labels in the target repository:
 
 ```sh
