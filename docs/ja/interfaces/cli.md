@@ -77,6 +77,7 @@ agent-dispatcher [--config <名前>] <コマンド>
 | `hold` | オブジェクトか`null` | Claudeの利用制限か認証エラーで、新しいタスクが始まらない理由。終わった後も残ることがある |
 | `hold.reason` | 文字列 | [理由の区分](#状態と理由の区分)の名前 |
 | `hold.until` | 整数か`null` | 終わる時刻。Unix時刻(秒)。`null`なら、`resume`が要る |
+| `chat` | 一覧 | 最後の確認で`agent:chat`が付いていた、許可されたIssueの番号。新しくは始めない |
 | `tasks` | 一覧 | 記録のあるタスク。番号の順。`status <番号>`なら、その1つだけ |
 | `tasks[].number` | 整数 | Issueの番号 |
 | `tasks[].title` | 文字列 | Issueの題名 |

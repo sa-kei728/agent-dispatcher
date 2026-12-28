@@ -176,6 +176,21 @@ class OperationTest(Base):
         self.command("resume")
         self.until(2, "レビュー待ち")
 
+    def test_f01_9_agent_chat_during_a_run(self):
+        self.github.add(1)
+        self.behaviour({1: {"sleep": 3}})
+        self.once()
+        self.github.label(1, "agent:chat")
+        self.github.add(2, labels=["agent:chat"])
+        self.once()
+        self.assertTrue(self.is_active(1))
+        self.assertEqual(json.loads(self.command("status", "--json")[1])["chat"], [1, 2])
+        self.assertIn("agent:chatが付いている(新しく始めない。動いているものは続ける): #1、#2", self.command("status")[1])
+        self.until(1, "レビュー待ち")
+        self.assertNotIn(2, self.tasks())
+        self.github.unlabel(2, "agent:chat")
+        self.until(2, "レビュー待ち")
+
     def test_f04_6_transient_failures_are_tried_again_and_others_are_not(self):
         self.github.add(1)
         self.github.add(2)

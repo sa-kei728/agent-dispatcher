@@ -90,7 +90,7 @@ gh label create "agent:chat" --repo owner/name --color 1D76DB --description "An 
 gh label create "needs:user" --repo owner/name --color D93F0B --description "Waits for an answer of the user"
 ```
 
-最後の2つは、Dispatcherは読みません。チャットのセッションのエージェントが、[誰が何をしているか](rules.md#誰が何をしているか)のとおりに使います。
+最後の2つは、チャットのセッションのエージェントが、[誰が何をしているか](rules.md#誰が何をしているか)のとおりに使います。Dispatcherは、`agent:chat`の付いたIssueを始めません。`needs:user`は読みません。
 
 すべての設定は、[設定](interfaces/configuration.md)にあります。書いたら試します。どちらのコマンドも、GitHubを変えません。
 

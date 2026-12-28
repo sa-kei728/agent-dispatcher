@@ -77,6 +77,7 @@ A name such as `tasks[].number` means the field `number` of each entry of the li
 | `hold` | object or `null` | Why nothing new starts after a usage limit or a failed login of Claude. It can still be there after its end |
 | `hold.reason` | text | A name from the table of [reasons](#states-and-reasons) |
 | `hold.until` | integer or `null` | When it ends, as Unix time in seconds. `null` means that it needs `resume` |
+| `chat` | list | Numbers of the approved issues that had the label `agent:chat` at the last check. Nothing new starts for them |
 | `tasks` | list | The tasks with a record, by number. With `status <number>` only that one |
 | `tasks[].number` | integer | Number of the issue |
 | `tasks[].title` | text | Title of the issue |

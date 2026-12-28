@@ -11,7 +11,7 @@ from agent_dispatcher.config import ConfigError
 from agent_dispatcher.github import GitHubError
 from agent_dispatcher.publish import Publisher, wait
 from agent_dispatcher.store import Kind, State
-from agent_dispatcher.tasks import READY, branch_name, make_plan
+from agent_dispatcher.tasks import CHAT, READY, branch_name, make_plan
 from agent_dispatcher.worker import AGAIN, GO_ON, MOVED, NEWS, PROMPT, REVIEW, TIME, IsolationError, Outcome, times
 from agent_dispatcher.workspace import ChangesError, WorkspaceError
 
@@ -161,6 +161,7 @@ class Dispatcher:
     def reflect(self, snapshot):
         """Take over what the developer did on GitHub: merged, closed, or took the approval back."""
         approved = {issue.number for issue in snapshot.issues if READY in issue.labels}
+        self.store.set_fact("chat", sorted(issue.number for issue in snapshot.issues if {READY, CHAT} <= issue.labels))
         for record in self.store.records().values():
             number = record.issue
             if record.state in (State.RUNNING, State.VERIFYING, State.LIMITED):

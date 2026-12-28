@@ -17,7 +17,7 @@ from agent_dispatcher import config as configuration
 from agent_dispatcher.github import API, MARK
 from agent_dispatcher.publish import BEGIN, BODY, END, FOLLOW_UPS, comment_body, pull_section
 from agent_dispatcher.store import NOTICED, SCHEMA_VERSION, Kind, Record, State
-from agent_dispatcher.tasks import PRIORITIES, READY, branch_name
+from agent_dispatcher.tasks import CHAT, PRIORITIES, READY, branch_name
 from agent_dispatcher.worker import NEWS, REPORT_SCHEMA, TOKEN, Workers
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -221,7 +221,7 @@ class InterfacesTest(CommandTest):
     def test_labels_and_branches(self) -> None:
         for language, found in rows("github", "Labels"):
             with self.subTest(language):
-                self.assertEqual(list(found), [READY, *filter(None, PRIORITIES)])
+                self.assertEqual(list(found), [READY, *filter(None, PRIORITIES), CHAT])
         for document in ("github", "worker"):
             for language in FOLDERS:
                 self.assertIn(f"`{branch_name('<number>')}`", read(language, document), (document, language))

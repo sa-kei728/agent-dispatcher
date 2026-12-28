@@ -9,12 +9,13 @@ import subprocess
 import sys
 import time
 from datetime import UTC, datetime
+from typing import Any
 
 from agent_dispatcher import config as configuration
 from agent_dispatcher.github import API, GitHub, GitHubError
 from agent_dispatcher.loop import Dispatcher, Lock, say
 from agent_dispatcher.store import Store, StoreError
-from agent_dispatcher.tasks import READY, make_plan
+from agent_dispatcher.tasks import CHAT, READY, make_plan
 from agent_dispatcher.worker import Check, IsolationError, Workers, program, read_events, version
 from agent_dispatcher.workspace import Workspaces
 
@@ -266,6 +267,19 @@ def shown(value, pattern):
     return "不明" if value is None else pattern.format(value)
 
 
+def show_summary(answer: dict[str, Any]) -> None:
+    """Print what `status` tells about the Dispatcher as a whole."""
+    paused = "(一時停止中)" if answer["paused"] else ""
+    print(f"{answer['repository']}: {'動いています' if answer['running'] else '動いていません'}{paused}")
+    for name, used in answer["usage"].items():
+        until = datetime.fromtimestamp(used["resets_at"]).astimezone()
+        print(f"  Claudeの{name}: {used['percent']:.0f}%({until:%m-%d %H:%M}に解除)")
+    if answer["hold"]:
+        print(f"  新しい起動を止めている理由: {answer['hold']['reason']}。直ったら`resume`する")
+    if answer["chat"]:
+        print(f"  {CHAT}が付いている(新しく始めない。動いているものは続ける): {'、'.join(f'#{number}' for number in answer['chat'])}")
+
+
 def status_command(config, args):
     with opened(config, read_only=True) as store:
         records = store.records()
@@ -275,19 +289,13 @@ def status_command(config, args):
         hold = store.fact("hold")
         answer = {
             "repository": config.repository, "running": is_running(config), "paused": store.fact("paused", False),
-            "usage": store.fact("usage", {}), "hold": hold,
+            "usage": store.fact("usage", {}), "hold": hold, "chat": store.fact("chat", []),
             "tasks": [describe_task(config, record, store.results(record.issue)) for record in chosen],
         }  # fmt: skip
     if args.json:
         show_json(answer)
         return 0
-    paused = "(一時停止中)" if answer["paused"] else ""
-    print(f"{config.repository}: {'動いています' if answer['running'] else '動いていません'}{paused}")
-    for name, used in answer["usage"].items():
-        until = datetime.fromtimestamp(used["resets_at"]).astimezone()
-        print(f"  Claudeの{name}: {used['percent']:.0f}%({until:%m-%d %H:%M}に解除)")
-    if answer["hold"]:
-        print(f"  新しい起動を止めている理由: {answer['hold']['reason']}。直ったら`resume`する")
+    show_summary(answer)
     for task in answer["tasks"]:
         minutes = shown(task["elapsed"] and task["elapsed"] / 60, "{:.0f}分")
         print(f"#{task['number']} {task['title']}\n  {task['state']}、経過{minutes}、PR: {task['pull'] or 'なし'}")

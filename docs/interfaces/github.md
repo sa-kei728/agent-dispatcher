@@ -23,8 +23,9 @@ The Dispatcher reads these labels of an issue. It never adds, removes, or create
 | `agent:ready` | An approver allows the Dispatcher to work on the issue, with its title and text as they are now |
 | `priority:high` | Starts before issues without a label for the priority |
 | `priority:low` | Starts after them |
+| `agent:chat` | An agent in a chat session works on the issue. The Dispatcher starts no Worker for it until the label is gone. A Worker that runs already goes on |
 
-[F01](../features/F01-task-selection.md) (Japanese) has all conditions for a start. The agents in chat sessions use the labels `agent:chat` and `needs:user`, as [Who works on what](../rules.md#who-works-on-what) says. The Dispatcher ignores them.
+[F01](../features/F01-task-selection.md) (Japanese) has all conditions for a start. The agents in chat sessions set `agent:chat`, as [Who works on what](../rules.md#who-works-on-what) says. The Dispatcher ignores their other labels, such as `needs:user`.
 
 ## What people can do
 
