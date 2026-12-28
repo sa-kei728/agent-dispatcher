@@ -2,8 +2,11 @@
 
 import contextlib
 import json
+import os
 import urllib.error
 import urllib.request
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime
 
 from agent_dispatcher.tasks import READY, Approval, Comments, Dependency, Issue, Snapshot
@@ -91,11 +94,22 @@ query($owner: String!, $name: String!, $after: String) {
 
 ISSUE_ID = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { id } } }"
 
-# These are all writes that the Dispatcher can do. None of them merges or approves.
+LABELS = """
+query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    labels(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { name } }
+  }
+}
+"""
+
+VIEWER = "query { viewer { login } }"
+
+# These are all writes of this program. None of them merges, approves, or puts a label on an issue.
 CREATE_PULL = "mutation($input: CreatePullRequestInput!) { createPullRequest(input: $input) { pullRequest { number } } }"
 UPDATE_PULL = "mutation($input: UpdatePullRequestInput!) { updatePullRequest(input: $input) { pullRequest { number } } }"
 ADD_COMMENT = "mutation($input: AddCommentInput!) { addComment(input: $input) { subject { id } } }"
 CREATE_ISSUE = "mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { number } } }"
+CREATE_LABEL = "mutation($input: CreateLabelInput!) { createLabel(input: $input) { label { name } } }"  # only for `add`
 
 
 class GitHubError(Exception):
@@ -104,6 +118,15 @@ class GitHubError(Exception):
     def __init__(self, text, transient=False):
         super().__init__(text)
         self.transient = transient
+
+
+@dataclass(frozen=True)
+class Label:
+    """A label of the repository. The color has six hexadecimal digits."""
+
+    name: str
+    color: str
+    description: str
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -305,3 +328,23 @@ class GitHub:
                     extra = {"issueTypeId": types[kind]} if kind in types else {}
                     self.write(CREATE_ISSUE, repositoryId=repository, title=title, body=body, **extra)
                     known.add(title)
+
+    def viewer(self) -> str:
+        """Return the account that the token belongs to."""
+        with complete():
+            return self.query(VIEWER)["viewer"]["login"]
+
+    def labels(self) -> set[str]:
+        with complete():
+            return {node["name"] for page, _ in self.pages(LABELS, lambda found: found["labels"]) for node in page}
+
+    def create_labels(self, wanted: Iterable[Label]) -> None:
+        """Create labels in the repository. They must not exist yet."""
+        repository, _, _ = self.target("")
+        with complete():
+            for label in wanted:
+                self.write(CREATE_LABEL, repositoryId=repository, name=label.name, color=label.color, description=label.description)
+
+
+def connect(token: str, repository: str) -> GitHub:
+    return GitHub(token, repository, os.environ.get("AGENT_DISPATCHER_API", API))

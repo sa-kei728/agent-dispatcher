@@ -10,7 +10,7 @@ agent-dispatcher [--config <name>] <command>
 
 `--config` takes the name of a configuration, or the place of a file: a text with `/`, or one that ends with `.toml`. It stands before the command. Leave it out when there is only one [configuration](configuration.md).
 
-No command asks a question, so all of them work without a terminal.
+Only `add` asks questions, so it needs a terminal. All others work without one.
 
 ## Commands
 
@@ -18,6 +18,7 @@ No command asks a question, so all of them work without a terminal.
 
 | Command | What it does |
 |---|---|
+| `add <owner>/<repository>` | Prepares a target repository. Asks for what is missing, shows what it will make, and changes nothing before the answer `y`. Then makes the configuration, the files of the tokens, and the labels that do not exist, runs `check`, shows the plan, and starts the service. Never changes a file or a label that exists. `--config` gives the name of a new configuration. Without it, that is the name of the repository |
 | `check` | Checks the configuration, the programs and their versions, systemd, the sandbox, GitHub, and Claude. Prints a line with `OK` or `NG` for each one. When the programs or systemd fail, it does not check the rest |
 | `plan [--json]` | Shows which tasks start next, and why the others do not. Changes nothing |
 | `run [--once]` | Runs the Dispatcher until `stop`. The service calls it. `--once` looks once and ends, and the Workers that it started go on |
@@ -35,8 +36,8 @@ No command asks a question, so all of them work without a terminal.
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Any other failure: a program is missing or too old, the sandbox does not hold, GitHub does not answer, a `NG` of `check`, another Dispatcher already runs, or the task has no record or the wrong state |
-| `2` | A mistake in the command, the configuration, or a token file. Trying again does not help. `check` reports a token file as `NG`, with the code `1` |
+| `1` | Any other failure: a program is missing or too old, the sandbox does not hold, GitHub does not answer, a `NG` of `check`, another Dispatcher already runs, the task has no record or the wrong state, or `add` did not get the answer `y` |
+| `2` | A mistake in the command, the configuration, or a token file. Trying again does not help. This is also the code of `add` when a token is missing. `check` reports a token file as `NG`, with the code `1` |
 
 - Answers go to the standard output, and errors to the standard error.
 - `run` writes its log to the standard error, one line for each event, with the local time.

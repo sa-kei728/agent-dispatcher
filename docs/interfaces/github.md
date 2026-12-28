@@ -2,7 +2,7 @@
 
 [日本語](../ja/interfaces/github.md)
 
-What the Dispatcher reads and writes in the target repository. People, other agents, and scripts that work in the same repository can rely on it. The code is in `agent_dispatcher/tasks.py`, `agent_dispatcher/publish.py`, and `agent_dispatcher/github.py`.
+What the Dispatcher reads and writes in the target repository. People, other agents, and scripts that work in the same repository can rely on it. The code is in `agent_dispatcher/tasks.py`, `agent_dispatcher/publish.py`, `agent_dispatcher/github.py`, and `agent_dispatcher/add.py`.
 
 ## Permissions
 
@@ -14,9 +14,11 @@ The token is a fine-grained token for the target repository only.
 | Issues | read | write |
 | Pull requests | read | write |
 
+`add` reads the labels of the repository, and needs write access to Issues to create the missing ones.
+
 ## Labels
 
-The Dispatcher reads these labels of an issue. It never adds, removes, or creates a label.
+The Dispatcher reads these labels of an issue. It never puts a label on an issue, or takes one off. Only the command `add` creates labels in the repository: those of the table that are missing, and `needs:user`, after the developer agreed. It never changes one that exists.
 
 | Label | Meaning |
 |---|---|

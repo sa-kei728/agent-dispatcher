@@ -3,7 +3,6 @@
 import argparse
 import contextlib
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -12,15 +11,17 @@ from datetime import UTC, datetime
 from typing import Any
 
 from agent_dispatcher import config as configuration
-from agent_dispatcher.github import API, GitHub, GitHubError
+from agent_dispatcher import github as remote
+from agent_dispatcher.add import AddError, prepare, start_service
+from agent_dispatcher.github import GitHubError
 from agent_dispatcher.loop import Dispatcher, Lock, say
 from agent_dispatcher.store import Store, StoreError
 from agent_dispatcher.tasks import CHAT, READY, make_plan
-from agent_dispatcher.worker import Check, IsolationError, Workers, program, read_events, version
+from agent_dispatcher.worker import PROGRAMS, Check, IsolationError, Workers, program, read_events, version
 from agent_dispatcher.workspace import Workspaces
 
 CHECK = 0  # no issue has this number, so check can use its folders
-FAILURES = (GitHubError, StoreError, IsolationError, OSError, subprocess.SubprocessError)
+FAILURES = (AddError, GitHubError, StoreError, IsolationError, OSError, subprocess.SubprocessError)
 
 
 @contextlib.contextmanager
@@ -33,8 +34,7 @@ def opened(config, read_only=False):
 
 
 def connect(config):
-    return GitHub(configuration.read_token(config.github_token_file), config.repository,
-                  os.environ.get("AGENT_DISPATCHER_API", API))  # fmt: skip
+    return remote.connect(configuration.read_token(config.github_token_file), config.repository)
 
 
 def show_json(answer):
@@ -58,12 +58,16 @@ def show_plan(plan):
             print(f"  #{issue.number} {issue.title}\n      {reason}")
 
 
-def plan_command(config, args):
+def current_plan(config):
     with opened(config, read_only=True) as store:
-        plan = make_plan(
+        return make_plan(
             connect(config).snapshot(), store.records(), config, datetime.now(UTC),
             store.start_times(), store.fact("usage", {}), store.fact("paused", False), store.fact("hold"),
         )  # fmt: skip
+
+
+def plan_command(config, args):
+    plan = current_plan(config)
     if args.json:
 
         def brief(issue):
@@ -97,7 +101,7 @@ def check_folder(config):
 
 
 def check_programs(config):
-    for name in ("git", "bwrap", "socat", "rg", "python3", "systemd-run"):
+    for name in PROGRAMS:
         program(name)
     return f"Claude Code {version('claude')}、srt {version('srt')}"
 
@@ -157,6 +161,20 @@ def failed_checks(config, checks, show):
 def check_command(config, args):
     print(f"OK 設定: {config.repository}")
     return 1 if failed_checks(config, CHECKS, print) else 0
+
+
+# add
+
+
+def add_command(config: None, args: argparse.Namespace) -> int:
+    """Prepare a repository, and start its service only when every check passed."""
+    name, made = prepare(args.repository, args.config)
+    if check_command(made, args):
+        print("サービスは起動していません。NGを直してから、同じコマンドをもう一度実行してください")
+        return 1
+    show_plan(current_plan(made))
+    start_service(name)
+    return 0
 
 
 # run, stop, and the other operations
@@ -360,6 +378,8 @@ def parser():
         command.set_defaults(run=run)
         return command
 
+    new = add("add", add_command, "対象リポジトリを加える。設定、トークン、ラベルのうち、ないものだけを作り、サービスを起動する")
+    new.add_argument("repository", metavar="<owner>/<repository>", help="対象リポジトリの名前")
     add("check", check_command, "設定、プログラム、隔離、GitHubとClaudeの認証を確かめる")
     plan = add("plan", plan_command, "次に始めるタスクと、始めないタスクの理由を表示する。何も変えない")
     run = add("run", run_command, "Dispatcherを動かす")
@@ -384,7 +404,8 @@ def parser():
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        return args.run(configuration.load(configuration.find(args.config)), args)
+        config = None if args.run is add_command else configuration.load(configuration.find(args.config))
+        return args.run(config, args)
     except configuration.ConfigError as error:
         print(error, file=sys.stderr)
         return 2

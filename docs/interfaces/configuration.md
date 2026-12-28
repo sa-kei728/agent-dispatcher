@@ -2,7 +2,7 @@
 
 [日本語](../ja/interfaces/configuration.md)
 
-The file that says which repository the Dispatcher works on, and within which limits. [Install and Run](../install.md#3-write-the-configuration) shows how to write the first one. The code is in `agent_dispatcher/config.py`.
+The file that says which repository the Dispatcher works on, and within which limits. [Install and Run](../install.md#2-add-a-target-repository) shows how `add` writes the first one. The code is in `agent_dispatcher/config.py`.
 
 ## File
 

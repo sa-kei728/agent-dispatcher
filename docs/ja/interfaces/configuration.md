@@ -2,7 +2,7 @@
 
 [English](../../interfaces/configuration.md)
 
-Dispatcherがどのリポジトリを、どの上限の中で扱うかを決めるファイルです。最初のファイルの書き方は、[インストールと常駐](../install.md#3-設定を書く)にあります。コードは`agent_dispatcher/config.py`です。
+Dispatcherがどのリポジトリを、どの上限の中で扱うかを決めるファイルです。最初のファイルは、[インストールと常駐](../install.md#2-対象リポジトリを加える)のとおりに、`add`が作ります。コードは`agent_dispatcher/config.py`です。
 
 ## ファイル
 

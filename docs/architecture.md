@@ -62,11 +62,12 @@ Python 3.12の標準ライブラリーだけで作ります。
 | ファイル | 役割 | 外とのやり取り |
 |---|---|---|
 | `cli.py` | コマンドの解釈と表示 | 開発者 |
+| `add.py` | 対象リポジトリを加えるときの、設定、トークン、ラベル、サービスの準備 | 開発者、GitHub、systemd |
 | `config.py` | 設定ファイルの読み込みと検査 | 設定ファイル |
 | `loop.py` | 確認間隔ごとの繰り返し。ほかの部分を順に呼ぶ | なし |
 | `tasks.py` | どのタスクを始めるか、始めない理由は何か | なし(入力から決まる関数だけ) |
 | `store.py` | 状態の保存と、許された状態の移り変わり | SQLite |
-| `github.py` | Issue、PR、コメントの読み書き | GitHubのGraphQL API([D-014](decisions.md)) |
+| `github.py` | Issue、PR、コメント、リポジトリのラベルの読み書き | GitHubのGraphQL API([D-014](decisions.md)) |
 | `workspace.py` | 作業領域の作成と削除、コミットの取り出し、push | `git` |
 | `worker.py` | 隔離したWorkerと検証コマンドの起動、停止、結果の解釈 | `systemd-run`、`srt`、`claude` |
 | `probe.py` | 隔離の中で動き、禁止された操作を試して結果を返す。`worker.py`が渡す | なし |

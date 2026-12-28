@@ -82,6 +82,7 @@ def pattern(value):
     return value
 
 
+REPOSITORY = text(r"[A-Za-z0-9-]+/(?!\.+$)[A-Za-z0-9._-]+", "所有者/リポジトリの形の名前")
 HOST = text(r"(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}", "example.comか*.example.comの形のホスト名")
 
 
@@ -114,7 +115,7 @@ class Verify:
 
 @dataclass(frozen=True)
 class Config:
-    repository: str = setting(text(r"[A-Za-z0-9-]+/(?!\.+$)[A-Za-z0-9._-]+", "所有者/リポジトリの形の名前"))
+    repository: str = setting(REPOSITORY)
     approvers: tuple[str, ...] = setting(listed(text(r"[A-Za-z0-9-]+", "GitHubのアカウント名"), at_least=1))
     requirement_files: tuple[str, ...] = setting(listed(text()), ())
     acceptance_headings: dict[str, str] = setting(
@@ -178,10 +179,26 @@ def find(name=None):
     return found[0]
 
 
+def check_repository(name: str) -> None:
+    try:
+        REPOSITORY(name)
+    except ValueError as error:
+        raise ConfigError(f"{name}: {error}") from None
+
+
 def load(path):
     try:
-        table = tomllib.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        content = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ConfigError(f"{path}: 読めません: {error}") from None
+    return parse(content, path)
+
+
+def parse(content: str, path: Path) -> Config:
+    """Check the text of a configuration. path is only for the messages."""
+    try:
+        table = tomllib.loads(content)
+    except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{path}: 読めません: {error}") from None
     problems = []
     config = read_table(Config, table, "", problems)
@@ -199,6 +216,11 @@ def read_token(path):
         raise ConfigError(f"トークンのファイルがありません: {path}") from None
     if mode & 0o077:
         raise ConfigError(f"トークンのファイルを、ほかの人も読めます。chmod 600 {path} を実行してください")
+    return check_token(token, path)
+
+
+def check_token(token: str, where: object) -> str:
+    """Return a token that has the form of one. The message never contains it."""
     if not re.fullmatch(r"[\x21-\x7e]+", token):
-        raise ConfigError(f"トークンのファイルの中身が、トークンの形ではありません: {path}")
+        raise ConfigError(f"トークンの形ではありません: {where}")
     return token

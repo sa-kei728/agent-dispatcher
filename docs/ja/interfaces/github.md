@@ -2,7 +2,7 @@
 
 [English](../../interfaces/github.md)
 
-Dispatcherが、対象リポジトリで読むものと書くものを定めます。同じリポジトリで作業する人、ほかのエージェント、スクリプトは、これを頼りにできます。コードは`agent_dispatcher/tasks.py`、`agent_dispatcher/publish.py`、`agent_dispatcher/github.py`です。
+Dispatcherが、対象リポジトリで読むものと書くものを定めます。同じリポジトリで作業する人、ほかのエージェント、スクリプトは、これを頼りにできます。コードは`agent_dispatcher/tasks.py`、`agent_dispatcher/publish.py`、`agent_dispatcher/github.py`、`agent_dispatcher/add.py`です。
 
 ## 権限
 
@@ -14,9 +14,11 @@ Dispatcherが、対象リポジトリで読むものと書くものを定めま�
 | Issues | 読み取り | 書き込み |
 | Pull requests | 読み取り | 書き込み |
 
+`add`は、リポジトリのラベルを読みます。足りないものを作るために、Issuesの書き込みの権限が要ります。
+
 ## ラベル
 
-Dispatcherは、Issueの次のラベルを読みます。ラベルを付けること、外すこと、作ることはありません。
+Dispatcherは、Issueの次のラベルを読みます。Issueにラベルを付けることも、外すこともありません。リポジトリにラベルを作るのは、コマンド`add`だけです。開発者が同意した後に、表のラベルと`needs:user`のうち、ないものを作ります。すでにあるラベルは変えません。
 
 | ラベル | 意味 |
 |---|---|

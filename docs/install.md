@@ -40,33 +40,37 @@ sudo systemctl reload apparmor
 
 This lets every program of your account use `bwrap`. It is less than turning the restriction off for the whole system.
 
-## 2. Store the tokens
+## 2. Add a target repository
 
-| File in `~/.config/agent-dispatcher/` | What it is |
-|---|---|
-| `claude-token` | The token that `claude setup-token` prints. It starts with `sk-ant-oat` |
-| `github-token` | A [fine-grained token](https://github.com/settings/personal-access-tokens/new?name=agent-dispatcher&description=Agent+Dispatcher&expires_in=90&contents=write&issues=write&pull_requests=write) for the target repository only, with read and write access to Contents, Issues, and Pull requests |
-
-The link fills in the name, the permissions, and an expiration of 90 days. GitHub cannot fill in the repository: under **Repository access**, choose **Only select repositories** and then the target repository. Make a new token before the old one expires.
-
-Run this once for each file. It does not show what you paste:
+Run this once for each repository that the Dispatcher works on, in a terminal:
 
 ```sh
-mkdir -p ~/.config/agent-dispatcher
-(umask 077; read -rsp "token: " t; printf '%s' "$t" > ~/.config/agent-dispatcher/github-token)
+~/.local/bin/agent-dispatcher add owner/name
 ```
 
-Never paste a token into a chat or an issue.
+It asks for what is missing, then shows what it will make, and changes nothing before you answer `y`:
 
-**More than one target repository:** make a GitHub token for each one, and store it in a file of its own, such as `github-token-<name>`. Name that file in the configuration of step 3, above `[limits]`: `github_token_file = "~/.config/agent-dispatcher/github-token-<name>"`.
+- **The tokens.** It does not show what you paste. Never paste a token into a chat or an issue.
+  - GitHub: a fine-grained token for this repository only, with read and write access to Contents, Issues, and Pull requests. The command prints a link that fills in the name, the owner, the permissions, and an expiration of 90 days. GitHub cannot fill in the repository: under **Repository access**, choose **Only select repositories** and then the target repository.
+  - Claude: the token that `claude setup-token` prints in another terminal. It starts with `sk-ant-oat`. All repositories use the same one, so the command asks only the first time.
+- **The verification command**, which checks the changes of a Worker, such as the tests of the repository. You can leave it empty and write it into the configuration later.
+- **The configuration.** Only issues that the account of the GitHub token approves are worked on, until you add other approvers.
+- **The labels** that the repository does not have: `agent:ready`, `priority:high`, `priority:low`, `agent:chat`, and `needs:user`. The agents in chat sessions use the last two, as [Who works on what](rules.md#who-works-on-what) says.
 
-## 3. Write the configuration
+Then it runs `check`, shows the plan, and starts the service. From then on, issues with `agent:ready` start. When a check fails, it does not start the service. Correct what it names, and run the same command again: it keeps every file and label that exists, and makes only the rest.
 
-Create `~/.config/agent-dispatcher/<name>.toml`. Only the first two lines are required:
+The configuration has the name of the repository. To choose another one, use `agent-dispatcher --config <name> add owner/name`.
+
+**A new token:** before the old one expires, delete its file in `~/.config/agent-dispatcher/`, and run the command again. The files are `claude-token` and `github-token-<name>`, unless the configuration names others. Then restart the service as in step 3: a running one keeps the old GitHub token.
+
+## 3. Change the configuration
+
+The configuration is in `~/.config/agent-dispatcher/<name>.toml`. It can look like this:
 
 ```toml
 repository = "owner/name"
 approvers = ["your-github-account"]
+github_token_file = "~/.config/agent-dispatcher/github-token-name"
 
 [limits]
 workers = 2
@@ -80,31 +84,18 @@ not_run = "skipped="
 
 A command under `[[verify]]` that fails runs once more, on the unchanged commit. If it passes then, the pull request says so at the top.
 
-Create the labels in the target repository:
+All settings are in [Configuration](interfaces/configuration.md). A change takes effect when the service starts again. Neither of the first two commands changes anything on GitHub:
 
 ```sh
-gh label create "agent:ready" --repo owner/name --color 0E8A16 --description "Approved for the Agent Dispatcher"
-gh label create "priority:high" --repo owner/name
-gh label create "priority:low" --repo owner/name
-gh label create "agent:chat" --repo owner/name --color 1D76DB --description "An agent in a chat session works on it"
-gh label create "needs:user" --repo owner/name --color D93F0B --description "Waits for an answer of the user"
-```
-
-The agents in chat sessions use the last two, as [Who works on what](rules.md#who-works-on-what) says. The Dispatcher starts no issue with `agent:chat`, and does not read `needs:user`.
-
-All settings are in [Configuration](interfaces/configuration.md). Then try it. Neither command changes anything on GitHub:
-
-```sh
-~/.local/bin/agent-dispatcher check
-~/.local/bin/agent-dispatcher plan
+~/.local/bin/agent-dispatcher --config <name> check
+~/.local/bin/agent-dispatcher --config <name> plan
+systemctl --user restart agent-dispatcher@<name>
 ```
 
 ## 4. Keep it running
 
 ```sh
 sudo loginctl enable-linger "$USER"
-systemctl --user daemon-reload
-systemctl --user enable --now agent-dispatcher@<name>
 ```
 
 `enable-linger` keeps your services running after you log out. Read the log with `journalctl --user -u agent-dispatcher@<name>`.
