@@ -12,7 +12,7 @@ from agent_dispatcher.github import GitHubError
 from agent_dispatcher.publish import Publisher, wait
 from agent_dispatcher.store import Kind, State
 from agent_dispatcher.tasks import READY, branch_name, make_plan
-from agent_dispatcher.worker import AGAIN, GO_ON, MOVED, NEWS, PROMPT, REVIEW, IsolationError, Outcome
+from agent_dispatcher.worker import AGAIN, GO_ON, MOVED, NEWS, PROMPT, REVIEW, TIME, IsolationError, Outcome, times
 from agent_dispatcher.workspace import ChangesError, WorkspaceError
 
 
@@ -70,14 +70,15 @@ class Dispatcher:
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         names = {"number": issue.number, "folder": folder, "branch": branch_name(issue.number), "default": snapshot.default_branch}
         review = self.github.pull(record.pull, self.config.approvers)[1] if record and record.pull else None
+        parts = [GO_ON] if session else [PROMPT, AGAIN if record else "", MOVED if moved else "", REVIEW if review else ""]
+        names |= times(datetime.now().astimezone(), self.config.limits.task_minutes)  # the Worker starts right after this
         texts = {
             "issue.md": f"# {issue.title}\n\n{issue.body}\n",
             "comments.md": show_comments(comments),
             "review.md": show_comments(review) if review else "なし",
             # Titles of other people are not checked by anybody, so they stay out.
             "issues.md": "\n".join(f"#{i.number} {i.title}" for i in snapshot.issues if i.author in self.config.approvers) or "なし",
-            "prompt.txt": GO_ON if session else "".join(
-                [PROMPT, AGAIN if record else "", MOVED if moved else "", REVIEW if review else ""]).format(**names),
+            "prompt.txt": "".join([*parts, TIME]).format(**names),
         }
         for name, text in texts.items():
             (folder / name).write_text(text, encoding="utf-8")
