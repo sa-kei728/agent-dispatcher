@@ -78,6 +78,8 @@ command = "python3 -m unittest discover tests"
 not_run = "skipped="
 ```
 
+`[[verify]]`のコマンドが失敗すると、同じコミットに対して1回だけやり直します。それで通ったときは、PRの先頭に示します。
+
 対象リポジトリに、ラベルを作ります。
 
 ```sh
