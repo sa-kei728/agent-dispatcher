@@ -117,7 +117,7 @@ stateDiagram-v2
   running --> stopped: 停止の操作、許可の取り消し
   running --> unknown: 結果がないまま消えた
   verifying --> publishing: 失敗なし
-  verifying --> failed: 検証の失敗、変更の不備
+  verifying --> failed: やり直しても検証の失敗、変更の不備
   verifying --> decision: 秘密らしい文字列を検出
   verifying --> stopped: 停止の操作、許可の取り消し
   publishing --> publishing: 一時的な障害(上限まで)
@@ -173,7 +173,7 @@ stateDiagram-v2
 1. `mirror.git`を更新し、既定のブランチの最新から作業領域を作る。Git Worktreeではなく、独立した複製にする([D-004](decisions.md))。
 2. Issueの内容と、許可者のコメントをファイルにして渡す。
 3. 隔離の中でWorkerを起動する。Workerは実装し、テストし、コミットして、結果をJSONで報告する。
-4. Dispatcherが、同じ隔離の中で検証コマンドを実行する。
+4. Dispatcherが、同じ隔離の中で検証コマンドを実行する。失敗したコマンドは、1回だけやり直す([F03](features/F03-results.md#検証))。
 5. コミットを、隔離の中でひとまとまりのファイル(`git bundle`)にし、`mirror.git`に取り込む。隔離の外では、作業領域に対してGitを動かさない。Workerが`.git`を開発PCの別のリポジトリへのリンクに変えると、その中身を公開してしまうため。これは4の前に行い、検証と公開の対象を1つのコミットに決める。
 6. コミットの差分とPRの本文に、秘密らしい文字列がないか調べる。
 7. `agent/issue-<番号>`だけをpushし、PRを作る。
