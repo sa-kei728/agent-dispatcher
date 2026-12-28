@@ -36,7 +36,7 @@ If you maintain the template, first turn on **Settings > General > Template repo
 
 - [ ] Fill in `README.md` and `README.ja.md`.
 - [ ] Fill in the project summary and commands in `AGENTS.md`.
-- [ ] Settle the concept with the agent, and look at one whole sample, before anything is built. Then write the first requirements in `docs/requirements.md`. Ask the agent to follow the skill `refine-requirements`. If the project needs no requirements, delete the skill and its rule in `AGENTS.md`.
+- [ ] Settle the concept with the agent, and look at one whole sample, before anything is built. Then write the first requirements in `docs/requirements.md`. Ask the agent to follow the skill `refine-requirements`. If the project needs no requirements, delete the two rules about them in `AGENTS.md` and their two rows in `docs/rules.md` and its translation. Keep the skill: the rule about the concept and the skill `freeze-project` use its step 0.
 - [ ] Check that **Issues** is on in the settings of the repository. If the project does not use issues, delete `.github/ISSUE_TEMPLATE/`, the skill `track-work`, and its rule in `AGENTS.md`.
 - [ ] Add a `LICENSE` file if you need one. The template does not include one.
 - [ ] Add ignore rules for your language to `.gitignore`.
