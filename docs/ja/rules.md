@@ -103,15 +103,15 @@ gh label create "user:todo" --color FBCA04 --description "Only the user can do i
 - **確かめる**: コマンド、オプション、設定の項目などの名前を、テストで文書とコードの間で比べ、片方だけを変えると失敗させます。説明は、差分を読んで比べます。
 - **互換性のない変更**: [版](#4-リリース)のルールに従い、利用者がすることをリリースノートに書きます。`state.db` の `SCHEMA_VERSION` のように形式に番号があれば、それも上げます。
 
-フォルダーはまだありません。[#68](https://github.com/sa-kei728/agent-dispatcher/issues/68)で説明をまとめ、テストを加えます。それまでは、次の一覧で直す場所を確かめます。新しい種類のインターフェイスは、初めからこのフォルダーに書きます。
-
-| インターフェイス | 今の説明 | コード |
+| インターフェイス | 文書 | コード |
 |---|---|---|
-| コマンド、オプション、`--json`、終了コード | [F05](../features/F05-operation.md#コマンド)、[install.md](install.md#5-使う)。`--json` の項目の説明は、まだない | `cli.py` |
-| 設定 | [F05](../features/F05-operation.md#設定)、[install.md](install.md#3-設定を書く) | `config.py` |
-| サービスと、ファイルの置き場所 | [F05](../features/F05-operation.md#常駐)、[architecture.md](../architecture.md#ファイルの置き場所)、[install.md](install.md#4-動かし続ける) | `scripts/install.sh`、`config.py` |
-| Workerへの指示と、Workerの報告 | [F02](../features/F02-worker.md#指示) | `worker.py` |
-| GitHubのラベル、ブランチ、コメント、プルリクエスト | [F01](../features/F01-task-selection.md#開始の条件)、[F03](../features/F03-results.md#pr)、[F04](../features/F04-state.md#コメント) | `tasks.py`、`publish.py` |
+| コマンド、オプション、終了コード、`--json`のJSON | [cli.md](interfaces/cli.md) | `cli.py`、`store.py` |
+| 設定と、トークンのファイル | [configuration.md](interfaces/configuration.md) | `config.py` |
+| インストール、サービス、ファイルの置き場所、ログ | [service.md](interfaces/service.md) | `scripts/install.sh`、`config.py`、`worker.py` |
+| Workerが受け取るものと残すもの、Workerの報告 | [worker.md](interfaces/worker.md) | `worker.py`、`loop.py` |
+| GitHubのラベル、ブランチ、プルリクエスト、コメント、Issue | [github.md](interfaces/github.md) | `tasks.py`、`publish.py`、`github.py` |
+
+`tests/test_interfaces.py`が、両方の言語の文書をコードと比べます。新しい種類のインターフェイスを加えるときは、文書、この表の行、テストを加えます。
 
 ## 2. プルリクエスト
 

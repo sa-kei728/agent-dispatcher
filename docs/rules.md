@@ -103,15 +103,15 @@ An interface is what a program or a person outside the repository relies on, and
 - **Check:** a test compares the names in the document with the code, such as commands, options, and settings, and fails when only one of them changes. Compare the explanations by reading the difference.
 - **Incompatible changes:** follow the rule for [versions](#4-releases), and say in the release notes what the user has to do. Raise the number of the format when it has one, such as `SCHEMA_VERSION` for `state.db`.
 
-The folder does not exist yet: [#68](https://github.com/sa-kei728/agent-dispatcher/issues/68) brings the descriptions together and adds the test. Until then, this list says what to change. A new kind of interface gets its document in the folder at once.
-
-| Interface | Described in | Code |
+| Interface | Document | Code |
 |---|---|---|
-| Commands, options, `--json`, exit codes | [F05](features/F05-operation.md#コマンド), [install.md](install.md#5-use-it). The fields of `--json` are not described yet | `cli.py` |
-| Configuration | [F05](features/F05-operation.md#設定), [install.md](install.md#3-write-the-configuration) | `config.py` |
-| Service, and places of files | [F05](features/F05-operation.md#常駐), [architecture.md](architecture.md#ファイルの置き場所), [install.md](install.md#4-keep-it-running) | `scripts/install.sh`, `config.py` |
-| Instructions to a Worker, and its report | [F02](features/F02-worker.md#指示) | `worker.py` |
-| Labels, branches, comments, and pull requests on GitHub | [F01](features/F01-task-selection.md#開始の条件), [F03](features/F03-results.md#pr), [F04](features/F04-state.md#コメント) | `tasks.py`, `publish.py` |
+| Commands, options, exit codes, and the JSON of `--json` | [cli.md](interfaces/cli.md) | `cli.py`, `store.py` |
+| Configuration, and files with tokens | [configuration.md](interfaces/configuration.md) | `config.py` |
+| Installation, service, places of files, and logs | [service.md](interfaces/service.md) | `scripts/install.sh`, `config.py`, `worker.py` |
+| What a Worker gets and leaves behind, and its report | [worker.md](interfaces/worker.md) | `worker.py`, `loop.py` |
+| Labels, branches, pull requests, comments, and issues on GitHub | [github.md](interfaces/github.md) | `tasks.py`, `publish.py`, `github.py` |
+
+`tests/test_interfaces.py` compares them with the code, in both languages. When you add a kind of interface, add its document, its row here, and its test.
 
 ## 2. Pull requests
 

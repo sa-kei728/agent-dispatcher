@@ -79,16 +79,12 @@ Python 3.12の標準ライブラリーだけで作ります。
 
 ## ファイルの置き場所
 
-| 場所 | 内容 |
-|---|---|
-| `~/.config/agent-dispatcher/<名前>.toml` | 設定。対象リポジトリの外に置く(REQ-040) |
-| `~/.config/agent-dispatcher/`のトークンのファイル | 本人だけが読める。隔離の中からは、GitHubのものは見えず、Claudeのものは偽の値に見える |
-| `~/.local/state/agent-dispatcher/<所有者>--<リポジトリ>/state.db` | 状態 |
-| 同じフォルダーの`logs/<Issue番号>/<回>/` | Workerの出力と、検証の結果 |
-| 同じフォルダーの`mirror.git` | Dispatcherだけが使う、対象リポジトリの複製。pushはここから行う |
-| 同じフォルダーの`input/<Issue番号>/` | Workerに渡す指示と、隔離の設定。Workerは読むだけ |
-| 同じフォルダーの`work/<Issue番号>/` | 作業領域。`repo`が複製で、ほかにタスク専用の一時フォルダー、キャッシュ、Claude Codeの設定フォルダーがある |
-| `~/.local/state/agent-dispatcher/s/` | `srt`の通信用のソケット。ソケットのパスは107文字までなので、短い場所に置く |
+場所と内容の一覧は、[サービスとファイルの置き場所](ja/interfaces/service.md#dispatcherのファイル)にあります。そのように分ける理由は、次のとおりです。
+
+- 設定とトークンは、対象リポジトリの外に置く(REQ-040)。隔離の中からは、GitHubのトークンは見えず、Claudeのトークンは偽の値に見える。
+- pushは、Dispatcherだけが使う複製から行う。Workerが変えられる作業領域のGitの設定を、認証情報と一緒に使わないため。
+- Workerに渡す指示と隔離の設定は、作業領域の外に置く。Workerは読むだけ。
+- `srt`のソケットは、短い場所に置く。ソケットのパスは、107文字までのため。
 
 ## タスクの状態
 

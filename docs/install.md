@@ -92,7 +92,7 @@ gh label create "needs:user" --repo owner/name --color D93F0B --description "Wai
 
 The Dispatcher does not read the last two. The agents in chat sessions use them, as [Who works on what](rules.md#who-works-on-what) says.
 
-All settings are in [F05](features/F05-operation.md) (Japanese). Then try it. Neither command changes anything on GitHub:
+All settings are in [Configuration](interfaces/configuration.md). Then try it. Neither command changes anything on GitHub:
 
 ```sh
 ~/.local/bin/agent-dispatcher check

@@ -92,7 +92,7 @@ gh label create "needs:user" --repo owner/name --color D93F0B --description "Wai
 
 最後の2つは、Dispatcherは読みません。チャットのセッションのエージェントが、[誰が何をしているか](rules.md#誰が何をしているか)のとおりに使います。
 
-すべての設定は[F05](../features/F05-operation.md)にあります。書いたら試します。どちらのコマンドも、GitHubを変えません。
+すべての設定は、[設定](interfaces/configuration.md)にあります。書いたら試します。どちらのコマンドも、GitHubを変えません。
 
 ```sh
 ~/.local/bin/agent-dispatcher check
