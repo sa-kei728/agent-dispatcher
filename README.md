@@ -38,7 +38,6 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 - [Development tools](docs/tools.md)
 - [Agent harness](docs/harness.md)
 - In Japanese only: [status](docs/STATUS.md), [requirements](docs/requirements.md), [architecture](docs/architecture.md), [decisions](docs/decisions.md)
-- [Using this template](docs/template-usage.md) (delete after setup)
 
 ## License
 
