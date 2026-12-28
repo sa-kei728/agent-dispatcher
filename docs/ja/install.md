@@ -86,7 +86,11 @@ not_run = "skipped="
 gh label create "agent:ready" --repo owner/name --color 0E8A16 --description "Approved for the Agent Dispatcher"
 gh label create "priority:high" --repo owner/name
 gh label create "priority:low" --repo owner/name
+gh label create "agent:chat" --repo owner/name --color 1D76DB --description "An agent in a chat session works on it"
+gh label create "needs:user" --repo owner/name --color D93F0B --description "Waits for an answer of the user"
 ```
+
+最後の2つは、Dispatcherは読みません。チャットのセッションのエージェントが、[誰が何をしているか](rules.md#誰が何をしているか)のとおりに使います。
 
 すべての設定は[F05](../features/F05-operation.md)にあります。書いたら試します。どちらのコマンドも、GitHubを変えません。
 
