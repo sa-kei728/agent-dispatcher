@@ -8,7 +8,7 @@
 
 For developers who use Claude Code and want to decide on requirements and reviews, not start every task by hand.
 
-- **You decide.** Only issues with your label `agent:ready` start. Nothing is merged without you.
+- **You decide.** Only issues with your label `agent:ready` start. It never adds the label or merges by itself.
 - **It checks.** The Dispatcher runs your tests itself and does not trust the report of the agent. What was not checked is at the top of the pull request.
 - **It isolates.** Each agent sees only its own copy of the repository. It gets no GitHub credentials, and only the hosts that you allow.
 - **It stops when it should:** at a question, a failed check, a time or memory limit, or a limit of Claude. Then it says on the issue what you can do.
