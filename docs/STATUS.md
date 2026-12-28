@@ -10,7 +10,7 @@ Phase 0(実現性の確認)、Phase 2(最小構成)、Phase 3(自律的な連続
 
 2026-12-27に、本物のGitHubとClaude Codeで[検証シナリオ](#検証シナリオと受け入れ条件)を動かし、期待したとおりの結果になりました。VS Codeとすべての端末を閉じても動き続けること([F05-2](features/F05-operation.md#受け入れ条件))も確かめました。
 
-開発PCでは、runtime-inspector-for-zephyrを見張るサービス`agent-dispatcher@zephyr`、公開リポジトリ`sa-kei728/stepreel`を見張る`agent-dispatcher@stepreel`と、WSL2を開いたままにするWindowsのタスクが動いています。`agent-dispatcher-test`を見張る`agent-dispatcher@test`は、検証シナリオが終わったので、2026-12-28に止め、自動で始まる設定も切りました。また使うときは、`systemctl --user start agent-dispatcher@test`で始めます。
+開発PCでは、runtime-inspector-for-zephyrを見張るサービス`agent-dispatcher@zephyr`と、WSL2を開いたままにするWindowsのタスクが動いています。`agent-dispatcher-test`を見張る`agent-dispatcher@test`は、検証シナリオが終わったので、2026-12-28に止め、自動で始まる設定も切りました。また使うときは、`systemctl --user start agent-dispatcher@test`で始めます。公開リポジトリ`sa-kei728/stepreel`を見張っていた`agent-dispatcher@stepreel`も、開発を凍結してリポジトリをArchiveにしたので、2026-12-28に止め、自動で始まる設定を切りました。戻し方は[凍結のissue](https://github.com/sa-kei728/stepreel/issues/63)にあります。
 
 stepreelは、2026-12-28に開発を凍結しました([stepreelの#63](https://github.com/sa-kei728/stepreel/issues/63))。`agent-dispatcher@stepreel`は動いていますが、一時停止にしてあり、新しいIssueを始めません。凍結が終わったら、`resume`で続けます。
 
