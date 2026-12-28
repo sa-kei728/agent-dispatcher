@@ -1,4 +1,4 @@
-"""F04, F02-3 to F02-5, F06-7 and F06-9: what the developer sees, and what happens when something goes wrong."""
+"""F04, F02-3 to F02-5, F06-7, F06-9 and F06-10: what the developer sees, and what happens when something goes wrong."""
 
 import json
 import os
@@ -463,6 +463,24 @@ class LimitTest(Base):
                     self.until(late, "レビュー待ち")  # before the next round deletes its record
         self.store().set_fact("usage", {"週の枠": {"percent": 80, "resets_at": time.time() - 1}})
         self.until(number, "レビュー待ち")
+
+    def test_f06_10_resume_forgets_the_share_of_the_limit(self):
+        self.write_config(self.config + "stop_at_week_percent = 80\n")
+        reset = time.time() + 3600
+        self.store().set_fact("usage", {"週の枠": {"percent": 80, "resets_at": reset}})
+        self.behaviour({1: {"usage": {"seven_day": {"utilization": 0.8, "resetsAt": reset}}}})
+        self.github.add(1)
+        self.once()
+        self.assertNotIn(1, self.tasks())
+        self.command("pause")
+        self.command("resume")
+        self.once()
+        self.assertNotIn(1, self.tasks())  # it only ended the pause
+        self.command("resume")
+        self.until(1, "レビュー待ち")
+        self.github.add(2)
+        self.once()
+        self.assertNotIn(2, self.tasks())  # the Worker of #1 told the share again
 
 
 if __name__ == "__main__":

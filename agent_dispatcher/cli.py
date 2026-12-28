@@ -199,6 +199,8 @@ def stop_command(config, args):
 
 def pause_command(config, args):
     with opened(config) as store:
+        if args.command == "resume" and not store.fact("paused", False):
+            store.set_fact("usage", {})  # may be of an earlier plan, and only a new Worker can tell (F06-10)
         store.set_fact("paused", args.command == "pause")
         if args.command == "resume":
             store.set_fact("hold", None)  # the limit or the login of Claude, which the developer has looked at
