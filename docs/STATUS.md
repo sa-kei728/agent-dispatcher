@@ -10,7 +10,7 @@ Phase 0(実現性の確認)、Phase 2(最小構成)、Phase 3(自律的な連続
 
 2026-12-27に、本物のGitHubとClaude Codeで[検証シナリオ](#検証シナリオと受け入れ条件)を動かし、期待したとおりの結果になりました。VS Codeとすべての端末を閉じても動き続けること([F05-2](features/F05-operation.md#受け入れ条件))も確かめました。
 
-開発PCでは、`agent-dispatcher-test`を見張るサービス`agent-dispatcher@test`と、WSL2を開いたままにするWindowsのタスクが動いています。
+開発PCでは、`agent-dispatcher-test`を見張るサービス`agent-dispatcher@test`と、WSL2を開いたままにするWindowsのタスクが動いています。2026-12-28に、公開リポジトリ`sa-kei728/stepreel`を見張る`agent-dispatcher@stepreel`も始めました。
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
