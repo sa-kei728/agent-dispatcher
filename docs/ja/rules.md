@@ -234,10 +234,10 @@ gh workflow run inspection.yml
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。エージェントは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `321a5b1`
+取り込みが済んでいるテンプレートのコミット: `8025291`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/321a5b1...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/8025291...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの `main` にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。
