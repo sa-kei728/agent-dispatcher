@@ -36,6 +36,8 @@ Run the first two on Linux or WSL2, in the repository.
 ## Working rules
 
 - Keep each change small and limited to the request.
+- Settle the concept before you build: who it is for, what they gain, and who judges the result by looking at what. Show the user one whole result, made by hand from real input, before you build its parts. When the user is not happy with the result as a whole, go back to the concept and do not change details. Step 0 of `.claude/skills/refine-requirements/SKILL.md` says more.
+- When the user wants to freeze or give up the development, and before a frozen project goes on, follow `.claude/skills/freeze-project/SKILL.md`.
 - Before you add or change a requirement, and when you review the requirements, follow `.claude/skills/refine-requirements/SKILL.md`. Keep the nine indicators in `docs/requirements.md` up to date.
 - Record each bug, feature, and piece of work that you leave for later as a GitHub issue with the type `Bug`, `Feature`, or `Task`, as `.claude/skills/track-work/SKILL.md` says.
 - Leave an issue with the label `agent:ready`, and the pull request from its branch `agent/issue-<number>`, to the Agent Dispatcher. It starts an agent of its own for them, so your work would be done twice. Look at the labels before you start on an issue. You may comment, review, and merge as the other rules say, but do not commit to that branch, except to bring `main` in right before the merge, or open a second pull request. Take such an issue over only when the user asks for it, and remove the label first. This rule is not for the agent that the Dispatcher started for the issue.

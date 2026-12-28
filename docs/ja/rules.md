@@ -11,6 +11,8 @@
 | ルール | 詳細 |
 |---|---|
 | 変更は小さくする。終わったと言う前に検査を実行し、確かめていないことはそう書く | [AGENTS.md](../../AGENTS.md) |
+| コンセプトを先に決め、部品を作る前に、全体の結果を1つ見せる | [`refine-requirements`](../../.claude/skills/refine-requirements/SKILL.md) の手順0 |
+| 開発を凍結するときは、振り返り、再開の前にはっきりさせることを書き、学んだことをテンプレートに届ける | [`freeze-project`](../../.claude/skills/freeze-project/SKILL.md) |
 | 要求は、理由を付け、合否を決められる形で書く。9つの指標を数える | [`refine-requirements`](../../.claude/skills/refine-requirements/SKILL.md) |
 | 残りの作業がすべて外の都合を待つときは、要求を見直し、次にできることを提案する | [`refine-requirements`](../../.claude/skills/refine-requirements/SKILL.md) |
 | 利用者がWebの画面に入力するときは、サイトが対応する項目を入力済みにしたリンクを渡し、手で入力する残りを伝える | [AGENTS.md](../../AGENTS.md) |
@@ -210,10 +212,10 @@ gh workflow run inspection.yml
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。エージェントは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `50cb0b6`
+取り込みが済んでいるテンプレートのコミット: `f5917b3`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/50cb0b6...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/f5917b3...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの `main` にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。
