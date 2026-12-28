@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that requirements, feature specifications, acceptance conditions, tests, source files, and links agree.
+"""Check that requirements, feature specifications, acceptance conditions, tests, source files, links, and translations agree.
 
 Usage: python3 scripts/check_docs.py [repository root]
 
@@ -21,6 +21,14 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 LINK_TEXT = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 FENCE = re.compile(r"```.*?```", re.DOTALL)
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
+CODE_BLOCK = re.compile(r"^ *```[^\n]*\n(.*?)^ *```", re.DOTALL | re.MULTILINE)
+COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+SHAPE = {
+    "headings of level 2": r"^## ",
+    "headings of level 3": r"^### ",
+    "rows of tables": r"^\|",
+    "list items": r"^ *(?:-|\d+\.) ",
+}
 IGNORED_DIRS = {".git", ".venv", "build", "node_modules"}
 
 
@@ -201,6 +209,46 @@ def check_links(root, problems):
                 problems.append(f"{path.relative_to(root).as_posix()}: no heading for {target}")
 
 
+def shape(path: Path) -> dict[str, int]:
+    """Count the parts of a document that a translation must have too."""
+    text = path.read_text(encoding="utf-8")
+    prose = COMMENT.sub("", CODE_BLOCK.sub("", text))
+    counts = {name: len(re.findall(rule, prose, re.MULTILINE)) for name, rule in SHAPE.items()}
+    lines = [line for block in CODE_BLOCK.findall(text) for line in block.splitlines()]
+    # A translation may have its own comments in the code.
+    counts["lines of code"] = sum(1 for line in lines if not line.strip().startswith("#"))
+    return counts
+
+
+def check_translations(root: Path, problems: list[str]) -> None:
+    """Check that each translation has an English document with the same shape. It does not compare the meaning."""
+    folder = root / "docs/ja"
+    pairs = [(root / "docs" / path.relative_to(folder), path) for path in sorted(folder.rglob("*.md"))]
+    if (root / "README.ja.md").exists():
+        pairs.append((root / "README.md", root / "README.ja.md"))
+    for english, japanese in pairs:
+        name = japanese.relative_to(root).as_posix()
+        if not english.exists():
+            problems.append(f"{name}: the English document is missing")
+            continue
+        found = shape(japanese)
+        for part, count in shape(english).items():
+            if found[part] != count:
+                problems.append(f"{name}: {found[part]} {part}, but {count} in English")
+
+
+def check_sections(root: Path, problems: list[str]) -> None:
+    """Check the sections of docs/rules.md that AGENTS.md names in words, and not with a link."""
+    agents, rules = root / "AGENTS.md", root / "docs/rules.md"
+    if not agents.exists() or not rules.exists():
+        return
+    headings = re.findall(r"^#+ +(?:\d+\. )?(.+?) *$", FENCE.sub("", rules.read_text(encoding="utf-8")), re.MULTILINE)
+    named = re.findall(r'`docs/rules\.md` [^.]*?says (?:more )?under "([^"]+)"', agents.read_text(encoding="utf-8"))
+    for name in named:
+        if name not in headings:
+            problems.append(f'AGENTS.md: docs/rules.md has no section "{name}"')
+
+
 def check(root):
     """Return a list of problems. An empty list means everything agrees."""
     problems = []
@@ -211,6 +259,8 @@ def check(root):
     check_status(root, features, problems)
     check_architecture(root, problems)
     check_links(root, problems)
+    check_translations(root, problems)
+    check_sections(root, problems)
     return problems
 
 

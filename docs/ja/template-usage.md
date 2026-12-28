@@ -57,7 +57,7 @@ gh repo create <new-repo> --template <owner>/AgentDevelopment --private --clone
 8. 答えのある、インターフェースごとの異常な場合
 9. 解決していない矛盾
 
-1つのプロジェクトだけで数え方を変えないでください。結果を比べられなくなります。変えるときは、先にこのテンプレートのスキルを直し、ほかのプロジェクトにファイルをコピーします。
+1つのプロジェクトだけで数え方を変えないでください。結果を比べられなくなります。変えるときは、テンプレートのスキルを直します。各プロジェクトは、[テンプレートのルールを取り込む](rules.md#テンプレートのルールを取り込む)の節のとおりに、変更を自分で取り込みます。
 
 実例は [runtime-inspector-for-zephyr](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/requirements.md) にあります。指標の一部を検査するスクリプトもあります。
 

@@ -2,9 +2,9 @@
 
 [日本語](ja/rules.md)
 
-A list of the rules of this project, from the first change to the time after a release. Sections 1 to 3 sum up rules whose details are somewhere else. If they disagree, the other document is right. Sections 4 to 8 are the source of their rules. They come from the template [`AgentDevelopment`](https://github.com/sa-kei728/AgentDevelopment) and are adapted to this project.
+A list of the rules of this project, from the first change to the time after a release. The source of a rule is the place that holds its details. In section 1, the column "Details" names it: another document, or a part of that section. Sections 2 and 3 sum up [AGENTS.md](../AGENTS.md), but "Protection of `main`" has its source here, and so do sections 4 to 8. If a summary and its source disagree, the source is right. The rules come from the template [`AgentDevelopment`](https://github.com/sa-kei728/AgentDevelopment) and are adapted to this project.
 
-Agents read [AGENTS.md](../AGENTS.md) every time, so a rule that they must follow is there too, in short.
+Agents read `AGENTS.md` every time, so a rule that they must follow is there too, in short. Where `AGENTS.md` points here for more, `AGENTS.md` is the summary.
 
 ## 1. Work
 
@@ -18,6 +18,8 @@ Agents read [AGENTS.md](../AGENTS.md) every time, so a rule that they must follo
 | Leave issues with the label `agent:ready`, and their pull requests, to the Agent Dispatcher | [Issues of the Agent Dispatcher](#issues-of-the-agent-dispatcher) |
 | Show with labels and comments which agent works on what, and what waits for the user | [Who works on what](#who-works-on-what) |
 | Write each decision in a file of its own, named after its issue | [Records of changes](#records-of-changes) |
+| Keep functions simple, give them types, and write each value in one place | [Maintenance of the code](#maintenance-of-the-code) |
+| Describe the commands, settings, and file formats that others use in one place, and change it together with the code | [Specifications of interfaces](#specifications-of-interfaces) |
 | Set a feature to `完了` only when tests name every acceptance condition and have passed | [AGENTS.md](../AGENTS.md) |
 
 ### Issues of the Agent Dispatcher
@@ -72,6 +74,38 @@ When several changes are open at the same time and each one adds to the end of t
 - D-001 to D-017 keep their place in [decisions.md](decisions.md) and their numbers. Only new ones go into the folder.
 - This project has no work log. The issue and its pull request say what was done. Correct the current state and the next step in [STATUS.md](STATUS.md) only when they changed.
 
+### Maintenance of the code
+
+Long functions, missing types, and values that are written twice come in with single changes that each look fine. A rule without a check does not stop them, so the CI should check what a tool can check. It does not do so yet: [#67](https://github.com/sa-kei728/agent-dispatcher/issues/67) adds the tools. Until then, check these rules when you review a change.
+
+- **Complexity:** a function has a complexity of 10 or less. The rule `C901` of Ruff decides. Do not cut up a function that reads well from top to bottom only to lower the number: keep it as an exception, with the reason next to it.
+- **Types:** new functions have types for their parameters and for what they return. Most of the older functions have none. #67 decides whether the tests are exempt.
+- **Style:** #67 sets up the formatter. Until then, write like the code around your change, and do not reformat other lines.
+- **One place for each value:** write a limit, a default, or a format once in the Python code. When a shell script or the file of the service needs the same value, add a test that fails when only one of them changes.
+- **Editor:** nothing has to be built before completion and "Go to definition" work. #67 adds the settings and the recommended extensions of the editor.
+
+#67 also puts the old problems on a list. The check fails when the list would have to grow, and also when it can shrink, so that it stays true. Never add to the list to get a new change to pass. Do not mix the work on old problems into other changes.
+
+### Specifications of interfaces
+
+An interface is what a program or a person outside the repository relies on, and what two parts of the project agree on when each can be replaced without the other. When its description is spread over the specifications of the features, nobody sees the whole, and a change misses a place.
+
+- **One place:** the folder `docs/interfaces/`, with one document for each kind, such as `cli.md`. It is the source of truth. Write names, types, units, defaults, errors, and exit codes so that somebody can use the interface without reading the code. These documents are in English, with a translation in `docs/ja/interfaces/`.
+- **No copies:** the specification of a feature says why, how it behaves, and when it is accepted, and links to the document of the interface. Instructions for users stay in [install.md](install.md).
+- **Same change:** change the document together with the interface. Write a new interface down before you build it.
+- **Check:** a test compares the names in the document with the code, such as commands, options, and settings, and fails when only one of them changes. Compare the explanations by reading the difference.
+- **Incompatible changes:** follow the rule for [versions](#4-releases), and say in the release notes what the user has to do. Raise the number of the format when it has one, such as `SCHEMA_VERSION` for `state.db`.
+
+The folder does not exist yet: [#68](https://github.com/sa-kei728/agent-dispatcher/issues/68) brings the descriptions together and adds the test. Until then, this list says what to change. A new kind of interface gets its document in the folder at once.
+
+| Interface | Described in | Code |
+|---|---|---|
+| Commands, options, `--json`, exit codes | [F05](features/F05-operation.md#コマンド), [install.md](install.md#5-use-it). The fields of `--json` are not described yet | `cli.py` |
+| Configuration | [F05](features/F05-operation.md#設定), [install.md](install.md#3-write-the-configuration) | `config.py` |
+| Service, and places of files | [F05](features/F05-operation.md#常駐), [architecture.md](architecture.md#ファイルの置き場所), [install.md](install.md#4-keep-it-running) | `scripts/install.sh`, `config.py` |
+| Instructions to a Worker, and its report | [F02](features/F02-worker.md#指示) | `worker.py` |
+| Labels, branches, comments, and pull requests on GitHub | [F01](features/F01-task-selection.md#開始の条件), [F03](features/F03-results.md#pr), [F04](features/F04-state.md#コメント) | `tasks.py`, `publish.py` |
+
 ## 2. Pull requests
 
 - `main` changes only through pull requests, and only when the checks have passed.
@@ -108,7 +142,7 @@ Never write passwords, keys, personal data, or internal addresses into a commit 
 
 ## 4. Releases
 
-- Versions look like `v1.2.3`. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. There is no release yet. What has to be true before 1.0 is decided after Phase 4 of the [plan](STATUS.md).
+- Versions look like `v1.2.3`. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working. There is no release yet. What has to be true before 1.0 is decided after Phase 4 of the [plan](STATUS.md).
 - A person agrees before a version is tagged, and again before it is published.
 - Never move or delete the tag of a release. If something fails after the tag, correct it and use the next version. One name must not stand for two contents.
 - When a release has a serious problem, do not delete it. Write the problem, the versions that have it, and what to do instead at the top of its notes. Publish a corrected version, and link to it. If it is a vulnerability, publish the corrected version first.
@@ -169,10 +203,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `a036a93`
+Taken in up to this commit of the template: `010fcb2`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/a036a93...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/010fcb2...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
