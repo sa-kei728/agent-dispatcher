@@ -45,6 +45,7 @@ The instructions are in Japanese. They ask the Worker to:
 - wait for nobody, because nobody answers: neither with a question, nor with the suggestion of a skill that starts many agents
 - stop and report `needs_decision` when a requirement or an acceptance criterion would have to change its meaning, or when the developer has to decide
 - write the pull request, what it did not check, and what else it found, into the [report](#report)
+- commit before long tests, start nothing new from 10 minutes before the time limit on (with a limit below 20 minutes, from its half on), and report what is there. The instructions name the start of this run, [`limits.task_minutes`](configuration.md#limits), and the end
 
 Some starts add to that:
 
@@ -53,7 +54,7 @@ Some starts add to that:
 | The task ran before | Look at the changes that are already in the branch. The newest default branch is `origin/<default branch>`: take it in when it conflicts. Do not rewrite commits |
 | The branch moved on GitHub, and the Dispatcher could not merge it | Merge `origin/agent/issue-<number>` before any other work |
 | There is a pull request with a review | Add commits that answer `review.md` |
-| The Worker was interrupted | Only this: go on in the same session, with the same instructions and the same form of the report |
+| The Worker was interrupted | Only this: go on in the same session, with the same instructions and the same form of the report, and the times of the new run |
 
 ## What a Worker leaves behind
 

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from agent_dispatcher.config import CONFIG_DIR, PRIVATE, STATE_DIR, ConfigError, read_token
@@ -71,8 +72,23 @@ REVIEW = """
 このブランチには、レビュー中のPRがあります。許可した人のレビューは{folder}/review.mdにあります。指摘に対応するコミットを加えてください。
 """
 GO_ON = "作業が途中で中断しました。続きから進めてください。指示と報告の形式は、前と同じです。\n"
+TIME = """
+時間:
+- この回は{start}に始まり、{minutes}分の上限で、{end}に強制終了される。報告の前に終了されると、失敗になる。今の時刻は`date`で確かめる。
+- 動く変更ができたら、長いテストや測定の前にコミットする。長いテストや測定は、残りの時間に収まる回数にする。
+- {wrap_up}を過ぎたら、新しいことを始めず、コミットして報告する。確かめていないことと理由はunverifiedに書く。作業が残っていれば、outcomeをfailedにし、残りをsummaryに書く。
+"""
+WRAP_UP_MINUTES = 10  # how long before the limit a Worker starts nothing new
 TRANSIENT_ERRORS = ("overloaded_error", "api_error")
 AUTH_ERRORS = ("authentication_error", "permission_error", "billing_error")
+
+
+def times(start: datetime, minutes: int) -> dict[str, str | int]:
+    """Return what TIME says about a run. With a short limit, half of it is left for the end."""
+    end = start + timedelta(minutes=minutes)
+    wrap_up = end - timedelta(minutes=min(WRAP_UP_MINUTES, minutes / 2))
+    shown = {name: at.isoformat(timespec="seconds") for name, at in (("start", start), ("end", end), ("wrap_up", wrap_up))}
+    return shown | {"minutes": minutes}
 
 
 class IsolationError(Exception):

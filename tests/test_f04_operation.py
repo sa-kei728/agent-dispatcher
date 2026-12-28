@@ -1,8 +1,9 @@
-"""F04, F02-3 to F02-5, F06-7, F06-9 and F06-10: what the developer sees, and what happens when something goes wrong."""
+"""F04, F02-3 to F02-5, F02-10, F06-7, F06-9 and F06-10: what the developer sees, and what happens when something goes wrong."""
 
 import json
 import os
 import random
+import re
 import shutil
 import signal
 import subprocess
@@ -17,7 +18,7 @@ from helpers import CommandTest, SandboxTest
 
 from agent_dispatcher.config import load
 from agent_dispatcher.store import Kind, State
-from agent_dispatcher.worker import Workers
+from agent_dispatcher.worker import GO_ON, Workers, times
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERLOADED = {"error": "API Error: 529 Overloaded", "error_type": "overloaded_error"}
@@ -208,6 +209,31 @@ class OperationTest(Base):
         first, second = self.arguments(1)
         self.assertNotIn("--resume", first)
         self.assertEqual(second[second.index("--resume") + 1], "session-1")
+
+    def test_f02_10_every_start_tells_the_limit_and_the_time(self):
+        self.github.add(1)
+        self.behaviour({1: [OVERLOADED, {}]})
+        prompts = []
+        for minutes, prepare in ((25, lambda: None), (35, self.later), (45, lambda: self.approve_again(1))):
+            self.write_config(self.config + f"task_minutes = {minutes}\n")
+            prepare()
+            before = datetime.now(UTC).replace(microsecond=0)
+            self.once()
+            prompts.append(prompt := (self.state / "input/1/prompt.txt").read_text(encoding="utf-8"))
+            start, limit, end = re.search(r"この回は(\S+)に始まり、(\d+)分の上限で、(\S+)に強制終了される", prompt).groups()
+            self.assertEqual(int(limit), minutes)
+            self.assertTrue(before <= datetime.fromisoformat(start) <= datetime.now(UTC), start)
+            self.assertEqual(datetime.fromisoformat(end) - datetime.fromisoformat(start), timedelta(minutes=minutes))
+            self.assertIn(f"{(datetime.fromisoformat(end) - timedelta(minutes=10)).isoformat()}を過ぎたら", prompt)
+            self.assertIn("長いテストや測定の前にコミットする", prompt)
+            self.wait_for(lambda: not self.is_active(1))
+            self.once()
+        self.assertEqual([GO_ON in prompt for prompt in prompts], [False, True, False])
+        self.assertIn("この作業は続きです", prompts[2])
+
+    def test_f02_10_a_short_limit_leaves_half_of_it(self):
+        found = times(datetime(2026, 1, 1, tzinfo=UTC), 1)
+        self.assertEqual((found["end"], found["wrap_up"]), ("2026-01-01T00:01:00+00:00", "2026-01-01T00:00:30+00:00"))
 
     def test_f04_6_github_fails_while_publishing(self):
         self.github.add(1)
