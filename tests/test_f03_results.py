@@ -455,7 +455,7 @@ class MovedBranchTest(Base):
     def test_f03_19_the_worker_solves_a_conflict(self):
         tip = self.conflict()
         self.retry(shell="cat work.txt; git status --porcelain; git rev-parse origin/agent/issue-1; git add .; git commit --quiet --message=left; "
-                         "git merge --quiet --strategy-option=ours --message=both origin/agent/issue-1")  # fmt: skip
+                         "git merge --quiet --strategy-option=ours --message=both origin/agent/issue-1 > ../tmp/merge")  # fmt: skip
         self.assertIn("origin/agent/issue-1", self.prompt())
         self.until(1, "レビュー待ち")
         self.assertEqual(self.output(1, "shell")["stdout"], f"1\nours\n?? left.txt\n{tip}\n")
@@ -472,7 +472,7 @@ class MovedBranchTest(Base):
         self.until(1, "失敗")
         tip = self.developer(COMMIT.format("theirs", "work.txt"))
         self.retry(shell="cat work.txt; git status --porcelain; git commit --quiet --all --message=ours; "
-                         "git merge --quiet --strategy-option=ours --message=both origin/agent/issue-1")  # fmt: skip
+                         "git merge --quiet --strategy-option=ours --message=both origin/agent/issue-1 > ../tmp/merge")  # fmt: skip
         self.assertIn("origin/agent/issue-1", self.prompt())
         self.until(1, "レビュー待ち")
         self.assertEqual(self.output(1, "shell")["stdout"], "1\nours\n M work.txt\n")
@@ -571,6 +571,26 @@ class MovedBranchTest(Base):
         self.again(wait=True, shell=COMMIT.format("again", "work.txt"))
         tip = self.developer("git reset --quiet --hard HEAD~1")
         self.let_end(1)
+        self.assert_refused(tip, "discard", "要確認", "retry", "Issueのコメント")
+
+    def test_f03_21_a_commit_that_was_taken_in_and_then_goes_away(self):
+        self.review()
+        self.developer(COMMIT.format("theirs", "b.txt"))
+        self.again(shell="cat b.txt", report={"outcome": "failed"})
+        self.until(1, "失敗")
+        self.assertEqual(self.output(1, "shell")["stdout"], "theirs\n")
+        tip = self.developer("git reset --quiet --hard HEAD~1")
+        self.retry(shell=COMMIT.format("again", "work.txt"))
+        self.assert_refused(tip, "discard", "要確認", "retry", "Issueのコメント")
+
+    def test_f03_21_a_commit_that_the_worker_took_in_and_then_goes_away(self):
+        self.write_config(self.config + verify("tests", "test ! -e bad.txt"))
+        self.conflict()
+        self.retry(shell="rm left.txt; git merge --quiet --strategy-option=ours --message=both origin/agent/issue-1 > ../tmp/merge; "
+                         + COMMIT.format("x", "bad.txt"))  # fmt: skip
+        self.assertIn("tests", self.until(1, "失敗")["reason"])
+        tip = self.developer("git reset --quiet --hard HEAD~1")
+        self.retry(shell="git rm --quiet bad.txt; git commit --quiet --message=good")
         self.assert_refused(tip, "discard", "要確認", "retry", "Issueのコメント")
 
     def test_f03_22_an_interrupted_session(self):
@@ -706,6 +726,7 @@ class SecretTest(Base):
             # Taken out again by a second commit, but still in the history. Binary, so that a normal diff does not show it.
             5: ({"shell": f"printf 'x\\0 {self.claude_token}0000000000' > b.txt; git add .; git commit -qm x; "
                           "git rm -q b.txt; git commit -qm y"}, "Dispatcherの認証情報: b.txt"),  # fmt: skip
+            6: ({"shell": f"printf 'x\\r{own}\\n' > b.txt; git add .; git commit -qm x"}, "設定の形式1: b.txt"),
         }
         self.behaviour({number: todo for number, (todo, _) in cases.items()})
         for number, (_, reason) in cases.items():

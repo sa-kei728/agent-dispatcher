@@ -12,8 +12,8 @@ from agent_dispatcher.github import GitHubError
 from agent_dispatcher.publish import Publisher, wait
 from agent_dispatcher.store import Kind, State
 from agent_dispatcher.tasks import READY, branch_name, make_plan
-from agent_dispatcher.worker import AGAIN, GO_ON, NEWS, PROMPT, REVIEW, IsolationError, Outcome
-from agent_dispatcher.workspace import WorkspaceError
+from agent_dispatcher.worker import AGAIN, GO_ON, MOVED, NEWS, PROMPT, REVIEW, IsolationError, Outcome
+from agent_dispatcher.workspace import ChangesError, WorkspaceError
 
 
 LOOK_SECONDS = 1  # how often to look at the Workers between two rounds
@@ -64,7 +64,7 @@ class Dispatcher:
         self.workspaces, self.workers = workspaces, workers
         self.publisher = Publisher(config, store, github, workspaces, workers)
 
-    def write_input(self, issue, record, comments, snapshot, session):
+    def write_input(self, issue, record, comments, snapshot, session, moved):
         """Write the files for a Worker, and return nothing. The Worker can only read them."""
         folder = self.workers.input(issue.number)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -76,7 +76,8 @@ class Dispatcher:
             "review.md": show_comments(review) if review else "なし",
             # Titles of other people are not checked by anybody, so they stay out.
             "issues.md": "\n".join(f"#{i.number} {i.title}" for i in snapshot.issues if i.author in self.config.approvers) or "なし",
-            "prompt.txt": GO_ON if session else "".join([PROMPT, AGAIN if record else "", REVIEW if review else ""]).format(**names),
+            "prompt.txt": GO_ON if session else "".join(
+                [PROMPT, AGAIN if record else "", MOVED if moved else "", REVIEW if review else ""]).format(**names),
         }
         for name, text in texts.items():
             (folder / name).write_text(text, encoding="utf-8")
@@ -94,11 +95,15 @@ class Dispatcher:
             news = self.workers.input(number) / NEWS
             news.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             work = self.workspaces.prepare(number, snapshot.default_branch, snapshot.branches, news)
-            self.write_input(issue, record, comments, snapshot, session)
             self.workers.probe(number, work)
+            # A session that goes on does not expect other files. Its changes are merged before the push.
+            moved = not session and not self.workspaces.catch_up(number, news, lambda text: self.workers.inside(number, work, text))
+            self.write_input(issue, record, comments, snapshot, session, moved)
             self.workers.launch(run, work, session)
         except (WorkspaceError, GitHubError) as error:
             self.finish(run, Outcome(Kind.TRANSIENT if error.transient else Kind.OTHER, str(error), {"session": session}))
+        except ChangesError as error:
+            self.finish(run, Outcome(Kind.CHANGES, str(error)))
         except (IsolationError, ConfigError, OSError) as error:
             self.finish(run, Outcome(Kind.OTHER, str(error)))
         else:
