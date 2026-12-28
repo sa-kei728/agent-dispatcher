@@ -81,8 +81,8 @@ class Workspaces:
     def prepare(self, number, default_branch, branches, news):
         """Return the folder of a task. An existing one keeps its work, and news gets the newer commits for it."""
         folder, pushed = self.folder(number), f"refs/pushed/{number}"
-        if not self.mirror.exists():
-            git("init", "--quiet", "--bare", "--template=", self.mirror)
+        if not self.mirror.exists() or not self.in_mirror("for-each-ref", "--count=1"):
+            self._make_mirror(default_branch)
         now = self._fetch(default_branch)
         news.unlink(missing_ok=True)
         if folder.exists():
@@ -92,6 +92,13 @@ class Workspaces:
             self.in_mirror("update-ref", f"refs/made/{number}", now)
         self.in_mirror("update-ref", f"refs/base/{number}", now)
         return folder
+
+    def _make_mirror(self, default_branch):
+        """Make an empty mirror. Git cannot fetch between SHA-1 and SHA-256, so it gets the format of the repository."""
+        found = git("ls-remote", self.url, f"refs/heads/{default_branch}", token=self.token)
+        kind = "sha256" if len(found.split("\t")[0]) == 64 else "sha1"
+        shutil.rmtree(self.mirror, ignore_errors=True)
+        git("init", "--quiet", "--bare", "--template=", f"--object-format={kind}", self.mirror)
 
     def _fetch(self, default_branch):
         """Bring the default branch of the mirror up to date, and return its commit."""

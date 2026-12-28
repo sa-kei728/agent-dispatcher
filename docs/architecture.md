@@ -170,7 +170,7 @@ stateDiagram-v2
 
 ## Workerから公開までの流れ
 
-1. `mirror.git`を更新し、既定のブランチの最新から作業領域を作る。Git Worktreeではなく、独立した複製にする([D-004](decisions.md))。
+1. `mirror.git`を更新し(なければ、対象リポジトリと同じSHA-1かSHA-256の形式で作り)、既定のブランチの最新から作業領域を作る。Git Worktreeではなく、独立した複製にする([D-004](decisions.md))。
 2. Issueの内容と、許可者のコメントをファイルにして渡す。
 3. 隔離の中でWorkerを起動する。Workerは実装し、テストし、コミットして、結果をJSONで報告する。
 4. Dispatcherが、同じ隔離の中で検証コマンドを実行する。

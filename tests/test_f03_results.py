@@ -1,6 +1,8 @@
 """F03, F04-11, F04-13, F06-3 and F06-5: from the end of a Worker to a pull request, and what never reaches GitHub."""
 
 import json
+import os
+import shutil
 import unittest
 from unittest import mock
 
@@ -73,6 +75,16 @@ class ResultsTest(Base):
         self.assertNotIn("未確認", pull["body"])
         self.assertEqual(self.git("show", "agent/issue-1:work.txt"), "1\n")
         self.assertEqual(self.tasks()[1]["pull"].rsplit("/", 1)[1], str(pull["number"]))
+
+    def test_f03_3_a_pull_request_for_a_sha256_repository(self):
+        shutil.rmtree(self.origin)
+        with mock.patch.dict(os.environ, GIT_DEFAULT_HASH="sha256"):
+            self.make_origin()
+        # An earlier version left an empty SHA-1 mirror behind, and a retry has to get past it.
+        self.git("init", "--quiet", "--bare", "--object-format=sha1", str(self.state / "mirror.git"), cwd=self.home)
+        self.github.add(1)
+        self.until(1, "レビュー待ち")
+        self.assertEqual(len(self.git("rev-parse", "agent/issue-1").strip()), 64)
 
     def test_f03_3_no_pull_request_without_changes(self):
         shells = {1: "true", 2: COMMIT.format("x", "b.txt") + "; echo y > c.txt", 3: "git switch --quiet main; " + COMMIT.format("x", "b.txt")}
