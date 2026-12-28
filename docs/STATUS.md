@@ -16,7 +16,7 @@ Phase 0(実現性の確認)、Phase 2(最小構成)、Phase 3(自律的な連続
 |---|---|---|
 | [F01](features/F01-task-selection.md) | タスクの選択 | 完了 |
 | [F02](features/F02-worker.md) | Workerの実行 | 完了 |
-| [F03](features/F03-results.md) | 検証とPull Request | 完了 |
+| [F03](features/F03-results.md) | 検証とPull Request | 作業中 |
 | [F04](features/F04-state.md) | 状態と異常時の動作 | 完了 |
 | [F05](features/F05-operation.md) | 設定、CLI、常駐 | 完了 |
 | [F06](features/F06-security.md) | 隔離、秘密、利用量 | 完了 |
@@ -28,7 +28,8 @@ Phase 4(最初の適用)の途中です。2026-12-28に、許可を受けた3件
 1. 対象リポジトリの#144(ヘルプのページ)のPRを確かめてマージし、続けて#145(メトリクスの説明)をDispatcherに任せる。どちらも許可済みで、#145は#144に依存する。#143(WebUIの日本語と英語の切り替え)は、マージまで終わった。
 2. 残りの[仮の数値](requirements.md#初期値)3つ(起動を止める使用割合、レビュー待ちの上限、再試行の回数)を、この後の実行で測ってから決める。
 3. 競合した作業の取り込みを自動にするかを決める([F03](features/F03-results.md#未決事項))。2026-12-28に、決定を1件ずつ別のファイルに書くルール([変更の記録](ja/rules.md#変更の記録))を対象リポジトリに入れた。3回目の2件は競合しなかったが、まだ2件だけなので、#143から#145の結果も見てからにする。
-4. Dispatcherの改善2件の仕様を決める。変更と関係なく落ちるテストのための検証のやり直し([#48](https://github.com/sa-kei728/agent-dispatcher/issues/48))と、すべてのDispatcherでの利用枠の共有([#47](https://github.com/sa-kei728/agent-dispatcher/issues/47))。#48は要求(REQ-056)を変える。
+4. 変更と関係なく落ちるテストのための、検証のやり直し([#48](https://github.com/sa-kei728/agent-dispatcher/issues/48))を実装する。仕様は決まっている([F03](features/F03-results.md#検証)のF03-12からF03-16)。終わったら、F03を完了に戻す。
+5. すべてのDispatcherでの利用枠の共有([#47](https://github.com/sa-kei728/agent-dispatcher/issues/47))の仕様を決める。
 
 ## 開発計画
 
