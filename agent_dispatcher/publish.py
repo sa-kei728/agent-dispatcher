@@ -163,11 +163,13 @@ class Publisher:
         number, run = record.issue, self.store.last_run(record.issue)
         report, work = run.result["report"], self.workspaces.folder(record.issue)
         try:
-            if self.workspaces.has_old_workflows(number, run.result["commit"], snapshot.default_branch):
+            behind = self.workspaces.behind(number, run.result["commit"], snapshot.default_branch, snapshot.branches)
+            if behind:
                 news = self.workers.input(number) / NEWS
-                self.workspaces.take_in(number, snapshot.default_branch, news, lambda text: self.workers.inside(number, work, text))
-                self.store.note(run, commit=None)  # what is pushed must be what was verified
-                self.store.move(number, State.VERIFYING, reason=f"{snapshot.default_branch}のworkflowが変わったので、取り込んで検証し直す")
+                self.workspaces.take_in(number, snapshot.default_branch, behind, news, lambda text: self.workers.inside(number, work, text))
+                # What is pushed must be what was verified. After a crash between the two, the old commit comes back here.
+                self.store.move(number, State.VERIFYING, reason=f"GitHubで{behind}が進んだので、取り込んで検証し直す")
+                self.store.note(run, commit=None)
                 return
             self.workspaces.push(number, run.result["commit"], snapshot.default_branch)
             section = public(pull_section(report, run.result["checks"], run.result["requirements"]), work)

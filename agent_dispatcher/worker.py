@@ -26,7 +26,7 @@ MINIMUM = {"claude": (2, 1, 358), "srt": (0, 0, 84)}
 WINDOWS_PROGRAM = Path("/mnt/c/Windows/System32/cmd.exe")
 STOP_SECONDS = 30
 SYSTEMD_TRIES, SYSTEMD_PAUSE = 5, 1  # seconds between two tries
-NEWS = "default.bundle"  # newer commits of the default branch, for a folder that exists
+NEWS = "default.bundle"  # newer commits of the default branch and of the task's branch on GitHub, for a folder that exists
 
 TEXT = {"type": "string"}
 TEXTS = {"type": "array", "items": TEXT}
@@ -62,6 +62,10 @@ GitHubのIssue #{number}の作業を、このリポジトリで行ってくだ�
 AGAIN = """
 この作業は続きです。前の実行の変更が、このブランチに残っていることがあります。先に`git log`と`git status`で確かめてください。
 既定のブランチの最新は`origin/{default}`です。競合するときは、取り込んで直してください。コミット済みの履歴は書き換えないでください。
+"""
+MOVED = """
+GitHubの{branch}に、この作業領域にないコミットがあり、自動では取り込めませんでした。最新は`origin/{branch}`です。
+ほかの作業の前に、コミットしていない変更や途中のマージを片付けてから`git merge origin/{branch}`で取り込み、競合を直してください。取り込まないと、PRを更新できません。
 """
 REVIEW = """
 このブランチには、レビュー中のPRがあります。許可した人のレビューは{folder}/review.mdにあります。指摘に対応するコミットを加えてください。

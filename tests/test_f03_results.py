@@ -3,6 +3,8 @@
 import json
 import os
 import shutil
+import subprocess
+import time
 import unittest
 from unittest import mock
 
@@ -10,6 +12,7 @@ from helpers import SandboxTest
 
 from agent_dispatcher import github, publish, worker, workspace
 from agent_dispatcher.publish import pull_body, pull_section
+from agent_dispatcher.store import State, Store
 
 COMMIT = "echo {0} >> {1} && git add {1} && git commit --quiet --message='{0}'"
 REPORT = {"outcome": "done", "summary": "テストは通った", "pull_request": {"title": "題名", "body": "本文\n\nCloses #1"}}
@@ -29,6 +32,32 @@ class Base(SandboxTest):
 
     def refs(self):
         return set(self.git("for-each-ref", "--format=%(refname:short)", "refs/heads").split())
+
+    def crash_after(self, target, name, when=lambda *args, **kwargs: True):
+        """Let the Dispatcher die right after a step. Then a new one goes on."""
+        original = getattr(target, name)
+
+        def crashing(*args, **kwargs):
+            result = original(*args, **kwargs)
+            if when(*args, **kwargs):
+                raise KeyboardInterrupt
+            return result
+
+        with mock.patch.object(target, name, crashing), self.assertRaises(KeyboardInterrupt):
+            deadline = time.monotonic() + 40
+            while time.monotonic() < deadline:
+                self.once()
+
+    def new_main(self, **files):
+        for name, text in files.items():
+            path = self.origin / {"workflow": ".github/workflows/ci.yml", "a": "a.txt", "work": "work.txt"}[name]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "--message=newer main")
+
+    def verified(self):
+        return (self.state / "work/1/tmp/seen").read_text(encoding="utf-8").split()
 
 
 class ResultsTest(Base):
@@ -131,18 +160,6 @@ class ResultsTest(Base):
         self.until(1, "レビュー待ち")
         given = (self.state / "input/1/comments.md").read_text(encoding="utf-8")
         self.assertRegex(given, r"(?s)Dispatcher\(.*Aですか.*boss\(.*Aです$")
-
-    def crash_after(self, target, name):
-        """Let the Dispatcher die right after a step. Then a new one goes on."""
-        original = getattr(target, name)
-
-        def crashing(*args, **kwargs):
-            original(*args, **kwargs)
-            raise KeyboardInterrupt
-
-        with mock.patch.object(target, name, crashing), self.assertRaises(KeyboardInterrupt):
-            for _ in range(200):
-                self.once()
 
     def test_f03_6_one_pull_request_after_a_crash(self):
         found = {"type": "Bug", "title": "見つけた", "body": "x"}
@@ -256,14 +273,6 @@ class ResultsTest(Base):
         self.assertIn("PRを作れない", self.until(1, "失敗")["reason"])
         self.assertEqual(self.git("rev-parse", "agent/issue-1"), before)
 
-    def new_main(self, **files):
-        for name, text in files.items():
-            path = self.origin / {"workflow": ".github/workflows/ci.yml", "a": "a.txt", "work": "work.txt"}[name]
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-        self.git("add", ".")
-        self.git("commit", "--quiet", "--message=newer main")
-
     def refuse_other_workflows(self):
         """Do what GitHub does with a token that has no permission for workflows."""
         self.new_main(workflow="old\n")
@@ -271,9 +280,6 @@ class ResultsTest(Base):
         hook.write_text('#!/bin/sh\ngit diff --quiet main "$3" -- .github/workflows || { echo "without workflow scope"; exit 1; }\n')
         hook.chmod(0o755)
         self.write_config('requirement_files = ["a.txt"]\n' + self.config + verify("tests", "git rev-parse HEAD >> ../tmp/seen"))
-
-    def verified(self):
-        return (self.state / "work/1/tmp/seen").read_text(encoding="utf-8").split()
 
     def test_f03_11_workflows_that_changed_on_the_default_branch(self):
         self.refuse_other_workflows()
@@ -336,6 +342,271 @@ class ResultsTest(Base):
         self.behaviour({1: {"shell": f"rm -rf .git && ln -s {private}/.git .git"}})
         self.assertEqual(self.until(1, "失敗")["kind"], "変更の不備")
         self.assertEqual(self.refs(), {"main"})
+
+
+class MovedBranchTest(Base):
+    """F03-17 to F03-22: the branch of the pull request changed on GitHub."""
+
+    NAME = "agent/issue-1"
+
+    def tip(self):
+        return self.git("rev-parse", self.NAME).strip()
+
+    def developer(self, shell):
+        """Do something to the branch of the pull request, as on GitHub. Return its new last commit."""
+        who = {f"GIT_{role}_{key}": value for role in ("AUTHOR", "COMMITTER") for key, value in (("NAME", "d"), ("EMAIL", "d@localhost"))}
+        self.git("switch", "--quiet", self.NAME)
+        subprocess.run(["bash", "-ec", shell], cwd=self.origin, env=os.environ | who, check=True, capture_output=True)
+        self.git("switch", "--quiet", "main")
+        return self.tip()
+
+    def review(self):
+        self.github.add(1)
+        self.until(1, "レビュー待ち")
+
+    def again(self, **todo):
+        """Approve the task again, and start a Worker that does this."""
+        self.behaviour({1: todo})
+        self.github.unlabel(1)
+        self.github.label(1)
+        self.once()
+
+    def retry(self, **todo):
+        self.behaviour({1: todo})
+        self.assertEqual(self.command("retry", "1")[0], 0)
+        self.once()
+
+    def prompt(self):
+        return (self.state / "input/1/prompt.txt").read_text(encoding="utf-8")
+
+    def assert_published(self, *commits):
+        """The branch in the one pull request has these commits of the developer."""
+        self.assertEqual([pull["head"] for pull in self.github.pulls], [self.NAME])
+        published = self.git("rev-list", self.NAME).split()
+        for commit in commits:
+            self.assertIn(commit, published)
+
+    def assert_refused(self, tip, *texts):
+        """The task ended without a push."""
+        task = self.until(1, "失敗")
+        self.assertEqual((task["kind"], self.tip()), ("変更の不備", tip))
+        for text in texts:
+            self.assertIn(text, task["reason"])
+
+    def update_branch(self, text="newer\n"):
+        """Press "Update branch" after something changed on the default branch, and add a commit."""
+        self.new_main(a=text)
+        return self.developer("git merge --quiet --no-edit main; " + COMMIT.format("theirs", "b.txt"))
+
+    def test_f03_17_the_worker_starts_from_what_is_on_github(self):
+        self.write_config('requirement_files = ["a.txt"]\n' + self.config)
+        self.review()
+        first, tip = self.tip(), self.update_branch()
+        self.again(shell="cat a.txt b.txt; " + COMMIT.format("again", "work.txt"))
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.output(1, "shell")["stdout"], "newer\ntheirs\n")
+        self.assertNotIn("origin/agent/issue-1", self.prompt())
+        self.assert_published(first, tip)
+        self.assertEqual(self.git("show", f"{self.NAME}:work.txt"), "1\nagain\n")
+        self.assertNotIn("要求を定めたファイル", self.github.pulls[0]["body"])
+
+    def test_f03_17_a_commit_that_was_not_pushed_stays(self):
+        self.review()
+        self.again(shell=COMMIT.format("mine", "c.txt"), report={"outcome": "failed"})
+        self.until(1, "失敗")
+        tip = self.update_branch()
+        self.retry(shell="cat a.txt b.txt c.txt; " + COMMIT.format("again", "work.txt"))
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.output(1, "shell")["stdout"], "newer\ntheirs\nmine\n")
+        self.assert_published(tip)
+        self.assertEqual(self.git("show", f"{self.NAME}:c.txt"), "mine\n")
+
+    def test_f03_17_the_default_branch_is_not_checked_for_secrets(self):
+        self.write_config('secret_patterns = ["corp-[0-9]{10}"]\n' + self.config)
+        self.review()
+        tip = self.update_branch("corp-1234567890\n")
+        self.again()
+        self.assertEqual(self.until(1, "レビュー待ち", "判断待ち")["state"], "レビュー待ち")
+        self.assert_published(tip)
+
+    def test_f06_5_a_secret_that_only_a_merge_adds(self):
+        self.write_config('secret_patterns = ["corp-[0-9]{10}"]\n' + self.config)
+        self.review()
+        tip = self.tip()
+        self.new_main(a="newer\n")
+        self.again(shell="git merge --quiet --no-commit origin/main; printf 'x\\0 corp-1234567890' > b.txt; git add .; git commit --quiet --message=merge; "
+                         "git rm --quiet b.txt; git commit --quiet --message=y")  # fmt: skip
+        task = self.until(1, "判断待ち", "レビュー待ち")
+        self.assertEqual((task["kind"], task["reason"], self.tip()), ("秘密らしい文字列", "設定の形式1: b.txt", tip))
+
+    def test_f03_18_only_commits_from_github(self):
+        self.review()
+        tip = self.update_branch()
+        self.again(shell="true")
+        self.assert_refused(tip, "新しいコミットがない")
+
+    def conflict(self):
+        """Leave a commit and a file in the folder, and change the same line on GitHub."""
+        self.review()
+        self.again(shell=COMMIT.format("ours", "work.txt") + "; echo left > left.txt", report={"outcome": "failed"})
+        self.until(1, "失敗")
+        return self.developer(COMMIT.format("theirs", "work.txt"))
+
+    def test_f03_19_the_worker_solves_a_conflict(self):
+        tip = self.conflict()
+        self.retry(shell="cat work.txt; git status --porcelain; git rev-parse origin/agent/issue-1; git add .; git commit --quiet --message=left; "
+                         "git merge --quiet --strategy-option=ours --message=both origin/agent/issue-1 > ../tmp/merge")  # fmt: skip
+        self.assertIn("origin/agent/issue-1", self.prompt())
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.output(1, "shell")["stdout"], f"1\nours\n?? left.txt\n{tip}\n")
+        self.assert_published(tip)
+
+    def test_f03_19_the_worker_leaves_a_conflict(self):
+        tip = self.conflict()
+        self.retry(shell="git add .; git commit --quiet --message=left")
+        self.assert_refused(tip, "取り込めない", "retry")
+
+    def test_f03_19_uncommitted_changes_in_the_way(self):
+        self.review()
+        self.again(shell="echo ours >> work.txt")
+        self.until(1, "失敗")
+        tip = self.developer(COMMIT.format("theirs", "work.txt"))
+        self.retry(shell="cat work.txt; git status --porcelain; git commit --quiet --all --message=ours; "
+                         "git merge --quiet --strategy-option=ours --message=both origin/agent/issue-1 > ../tmp/merge")  # fmt: skip
+        self.assertIn("origin/agent/issue-1", self.prompt())
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.output(1, "shell")["stdout"], "1\nours\n M work.txt\n")
+        self.assert_published(tip)
+
+    def test_f03_19_a_merge_that_the_worker_did_not_finish(self):
+        self.review()
+        self.new_main(a="newer\n")
+        self.again(shell="git merge --quiet --no-commit --no-ff origin/main", report={"outcome": "failed"})
+        self.until(1, "失敗")
+        tip = self.developer(COMMIT.format("theirs", "b.txt"))
+        self.retry(shell="git rev-parse MERGE_HEAD; git commit --quiet --message=main; git merge --quiet --message=both origin/agent/issue-1; "
+                         + COMMIT.format("again", "work.txt"))  # fmt: skip
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.output(1, "shell")["stdout"], self.git("rev-parse", "main"))
+        self.assert_published(tip)
+
+    def test_f03_20_the_branch_moves_while_the_worker_runs(self):
+        self.write_config(self.config + verify("tests", "git rev-parse HEAD >> ../tmp/seen"))
+        self.review()
+        self.again(wait=True, shell=COMMIT.format("again", "work.txt"))
+        tip = self.update_branch()
+        self.let_end(1)
+        self.crash_after(workspace.Workspaces, "take_in")
+        self.assertEqual(self.tasks()[1]["state"], "公開中")
+        self.until(1, "レビュー待ち")
+        self.assert_published(tip)
+        self.assertEqual(self.git("show", f"{self.NAME}:work.txt"), "1\nagain\n")
+        self.assertEqual((len(self.verified()), self.verified()[-1], self.calls(1)), (3, self.tip(), 2))
+
+    def test_f03_20_the_branch_moves_during_the_verification(self):
+        self.write_config(self.config + verify("tests", "git rev-parse HEAD >> ../tmp/seen; while test -e ../tmp/hold; do sleep 0.1; done"))
+        self.review()
+        hold = self.state / "work/1/tmp/hold"
+        hold.touch()
+        self.again()
+        self.until(1, "検証中")
+        self.once()
+        self.wait_for(lambda: len(self.verified()) == 2)
+        tip = self.update_branch()
+        hold.unlink()
+        self.until(1, "レビュー待ち")
+        self.assert_published(tip)
+        self.assertEqual((self.verified()[-1], self.calls(1)), (self.tip(), 2))
+
+    def test_f03_20_a_crash_between_two_records(self):
+        self.write_config(self.config + verify("tests", "git rev-parse HEAD >> ../tmp/seen"))
+        self.review()
+        steps = {
+            "move": lambda store, issue, state, *args, reason="", **kwargs: state is State.VERIFYING and reason,
+            "note": lambda store, run, **values: values == {"commit": None},
+        }
+        for calls, (name, when) in enumerate(steps.items(), 2):
+            with self.subTest(name):
+                self.again(wait=True, shell=COMMIT.format(name, "work.txt"))
+                tip = self.developer(COMMIT.format(name, "b.txt"))
+                self.let_end(1)
+                self.crash_after(Store, name, when)
+                self.until(1, "レビュー待ち")
+                self.assert_published(tip)
+                self.assertEqual((self.verified()[-1], self.calls(1)), (self.tip(), calls))
+                (self.state / "work/1/claude/go").unlink()
+
+    def test_f03_20_the_branch_moves_right_after_the_push(self):
+        self.github.add(1)
+        self.crash_after(workspace.Workspaces, "push")
+        tip = self.developer(COMMIT.format("theirs", "b.txt"))
+        self.until(1, "レビュー待ち")
+        self.assert_published(tip)
+        self.assertEqual((self.tip(), self.calls(1)), (tip, 1))
+
+    def test_f03_21_a_commit_that_is_gone_from_github(self):
+        self.review()
+        first, tip = self.tip(), self.developer("git commit --quiet --amend --message=theirs")
+        steps = ("discard", "要確認", "retry", "Issueのコメント")
+        self.again()
+        self.assert_refused(tip, *steps)
+        self.retry()
+        self.assert_refused(tip, *steps)
+        self.assertEqual(self.calls(1), 1)  # no Worker
+        # Follow the steps.
+        self.assertEqual(self.command("discard", "1")[0], 0)
+        self.until(1, "要確認")
+        self.retry(shell="git log --format=%s; " + COMMIT.format("again", "work.txt"))
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.output(1, "shell")["stdout"], "theirs\na\n")
+        self.assert_published(tip)
+        self.assertNotIn(first, self.git("rev-list", self.NAME))
+        # The next approval goes on as usual.
+        self.again(shell=COMMIT.format("more", "work.txt"))
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.git("show", f"{self.NAME}:work.txt"), "1\nagain\nmore\n")
+
+    def test_f03_21_a_commit_that_goes_away_while_the_worker_runs(self):
+        self.review()
+        self.again(wait=True, shell=COMMIT.format("again", "work.txt"))
+        tip = self.developer("git reset --quiet --hard HEAD~1")
+        self.let_end(1)
+        self.assert_refused(tip, "discard", "要確認", "retry", "Issueのコメント")
+
+    def test_f03_21_a_commit_that_was_taken_in_and_then_goes_away(self):
+        self.review()
+        self.developer(COMMIT.format("theirs", "b.txt"))
+        self.again(shell="cat b.txt", report={"outcome": "failed"})
+        self.until(1, "失敗")
+        self.assertEqual(self.output(1, "shell")["stdout"], "theirs\n")
+        tip = self.developer("git reset --quiet --hard HEAD~1")
+        self.retry(shell=COMMIT.format("again", "work.txt"))
+        self.assert_refused(tip, "discard", "要確認", "retry", "Issueのコメント")
+
+    def test_f03_21_a_commit_that_the_worker_took_in_and_then_goes_away(self):
+        self.write_config(self.config + verify("tests", "test ! -e bad.txt"))
+        self.conflict()
+        self.retry(shell="rm left.txt; git merge --quiet --strategy-option=ours --message=both origin/agent/issue-1 > ../tmp/merge; "
+                         + COMMIT.format("x", "bad.txt"))  # fmt: skip
+        self.assertIn("tests", self.until(1, "失敗")["reason"])
+        tip = self.developer("git reset --quiet --hard HEAD~1")
+        self.retry(shell="git rm --quiet bad.txt; git commit --quiet --message=good")
+        self.assert_refused(tip, "discard", "要確認", "retry", "Issueのコメント")
+
+    def test_f03_22_an_interrupted_session(self):
+        self.review()
+        limit = {"error": "limit reached", "error_type": "rate_limit_error", "rejected": {}}
+        self.again(shell="echo half > c.txt", **limit)
+        self.until(1, "利用制限待ち")
+        tip = self.developer(COMMIT.format("theirs", "b.txt"))
+        self.behaviour({1: {"shell": "ls; git add .; git commit --quiet --message=whole"}})
+        self.command("resume")
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.output(1, "shell")["stdout"], "a.txt\nc.txt\nwork.txt\n")
+        arguments = (self.state / "work/1/claude/arguments").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(["--resume" in line for line in arguments], [False, False, True])
+        self.assert_published(tip)
+        self.assertEqual(self.git("show", f"{self.NAME}:c.txt"), "half\n")
 
 
 class SecondRunTest(Base):
@@ -455,6 +726,7 @@ class SecretTest(Base):
             # Taken out again by a second commit, but still in the history. Binary, so that a normal diff does not show it.
             5: ({"shell": f"printf 'x\\0 {self.claude_token}0000000000' > b.txt; git add .; git commit -qm x; "
                           "git rm -q b.txt; git commit -qm y"}, "Dispatcherの認証情報: b.txt"),  # fmt: skip
+            6: ({"shell": f"printf 'x\\r{own}\\n' > b.txt; git add .; git commit -qm x"}, "設定の形式1: b.txt"),
         }
         self.behaviour({number: todo for number, (todo, _) in cases.items()})
         for number, (_, reason) in cases.items():

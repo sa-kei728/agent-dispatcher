@@ -6,6 +6,7 @@ import shlex
 import shutil
 import subprocess
 import time
+from itertools import groupby
 
 from agent_dispatcher.tasks import branch_name
 
@@ -30,9 +31,9 @@ NETWORK = ("Could not resolve", "unable to access", "Connection", "timed out", "
 
 
 def fetch_news(news):
-    """Return the shell command that brings the newer commits of the default branch into the folder of a task."""
+    """Return the shell command that brings the newer commits of the default branch and of the task's branch into the folder of a task."""
     news = shlex.quote(str(news))
-    return f"if [ -e {news} ]; then {SAFE_GIT} fetch --quiet {news} '+refs/heads/*:refs/remotes/origin/*' || exit 1; fi"
+    return f"if [ -e {news} ]; then {SAFE_GIT} fetch --quiet {news} '+refs/heads/*:refs/remotes/origin/*' '+refs/github/*:refs/remotes/origin/{branch_name('*')}' || exit 1; fi"
 
 
 def restore(commit):
@@ -53,19 +54,43 @@ def git(*args, token=None):
             "GIT_CONFIG_VALUE_0": f"Authorization: Basic {login}",
         }  # fmt: skip
     try:
-        done = subprocess.run(["git", *map(str, args)], env=env, capture_output=True, text=True, errors="replace", timeout=TIMEOUT)
+        done = subprocess.run(["git", *map(str, args)], env=env, capture_output=True, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         raise WorkspaceError(f"git {args[0]}が{TIMEOUT}秒で終わりません", True) from None
+    # Not text=True, because that makes a new line out of each carriage return in a file.
+    output, errors = done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")
     if done.returncode:
         words = [str(word) for word in args if not str(word).startswith("-")]
         command = next((word for word in words if word in ("init", "fetch", "clone", "push", "bundle")), words[0])
-        refused = "returned error: 4" in done.stderr
-        transient = not refused and any(text in done.stderr for text in NETWORK)
-        raise WorkspaceError(f"git {command}が失敗しました: {done.stderr.strip()[-300:]}", transient)
-    return done.stdout
+        refused = "returned error: 4" in errors
+        transient = not refused and any(text in errors for text in NETWORK)
+        raise WorkspaceError(f"git {command}が失敗しました: {errors.strip()[-300:]}", transient)
+    return output
+
+
+def added(patch):
+    """Yield (place, text) for the name of each file and for each added line of a patch."""
+    place, header = "?", False
+    for line in patch.split("\n"):
+        if line.startswith("diff --git "):
+            place, header = line.removeprefix("diff --git "), True
+        elif header and line.startswith("+++ "):
+            place, header = line[4:].removeprefix("b/"), False
+            yield "ファイル名", place
+        elif line.startswith("+"):
+            yield place, line[1:]
 
 
 class Workspaces:
+    """The mirror has these refs for the task N:
+
+    refs/github/N: its branch on GitHub, at the last look
+    refs/pushed/N: the last commit on GitHub that the folder had too
+    refs/made/N: the default branch when the folder was made
+    refs/base/N: the newest default branch that the task can know
+    refs/taken/N: what the Worker left
+    """
+
     def __init__(self, config, token):
         self.token = token
         self.url = os.environ.get("AGENT_DISPATCHER_GIT", f"https://github.com/{config.repository}.git")
@@ -83,17 +108,22 @@ class Workspaces:
         """Return the commit of a ref in the mirror, or None."""
         return self.in_mirror("for-each-ref", "--format=%(objectname)", ref).strip() or None
 
+    def contains(self, commit, other):
+        """Return whether a commit of the mirror has another one in its history."""
+        return not self.in_mirror("rev-list", "--max-count=1", other, f"^{commit}")
+
     def prepare(self, number, default_branch, branches, news):
-        """Return the folder of a task. An existing one keeps its work, and news gets the newer commits for it."""
-        folder, pushed = self.folder(number), f"refs/pushed/{number}"
+        """Return the folder of a task. An existing one keeps its work, and news gets the newer commits for it. Raises ChangesError."""
+        folder = self.folder(number)
         if not self.mirror.exists() or not self.in_mirror("for-each-ref", "--count=1"):
             self._make_mirror(default_branch)
-        now = self._fetch(default_branch)
-        news.unlink(missing_ok=True)
+        now = self._fetch(number, default_branch, branches)
         if folder.exists():
+            self._refuse_rewritten(number)
             self._write_news(number, default_branch, news)
         else:
-            self._make(folder, number, default_branch, pushed if branch_name(number) in branches else None)
+            news.unlink(missing_ok=True)
+            self._make(folder, number, default_branch)
             self.in_mirror("update-ref", f"refs/made/{number}", now)
         self.in_mirror("update-ref", f"refs/base/{number}", now)
         return folder
@@ -105,35 +135,73 @@ class Workspaces:
         shutil.rmtree(self.mirror, ignore_errors=True)
         git("init", "--quiet", "--bare", "--template=", f"--object-format={kind}", self.mirror)
 
-    def _fetch(self, default_branch):
-        """Bring the default branch of the mirror up to date, and return its commit."""
-        branch = f"refs/heads/{default_branch}"
-        self.in_mirror("fetch", "--quiet", "--no-tags", self.url, f"+{branch}:{branch}", token=self.token)
-        return self.commit(branch)
+    def _fetch(self, number, default_branch, branches):
+        """Look at the default branch and the branch of a task on GitHub. Return the commit of the default branch."""
+        default, name, github = f"refs/heads/{default_branch}", branch_name(number), f"refs/github/{number}"
+        wanted = [f"+{default}:{default}"]
+        if name in branches:
+            wanted.append(f"+refs/heads/{name}:{github}")
+        else:
+            self.in_mirror("update-ref", "-d", github)
+        self.in_mirror("fetch", "--quiet", "--no-tags", self.url, *wanted, token=self.token)
+        return self.commit(default)
+
+    def _refuse_rewritten(self, number):
+        """Raise ChangesError when a commit that the folder has is gone from GitHub. A push would bring it back."""
+        github, pushed = self.commit(f"refs/github/{number}"), self.commit(f"refs/pushed/{number}")
+        if github and pushed and not self.contains(github, pushed):
+            raise ChangesError(
+                f"GitHubの{branch_name(number)}の履歴が書き換えられ、作業領域にあるコミットが消えている(force pushなど)。"
+                "GitHubの内容から続けるには、`discard`し、要確認になってから`retry`する。作業領域の変更は消える。"
+                "PRの番号も忘れるので、対応してほしいレビューの指摘は、`retry`の前にIssueのコメントに書く"
+            )
 
     def _write_news(self, number, default_branch, news):
-        """Write what is new on the default branch since the folder was made. Git must not run there outside the sandbox."""
-        branch, made = f"refs/heads/{default_branch}", self.commit(f"refs/made/{number}")
-        if made != self.commit(branch):
-            self.in_mirror("bundle", "create", "--quiet", news, branch, f"^{made}")
+        """Write what is new on GitHub since the folder was made. Git must not run there outside the sandbox."""
+        news.unlink(missing_ok=True)
+        made = self.commit(f"refs/made/{number}")
+        refs = [ref for ref in (f"refs/heads/{default_branch}", f"refs/github/{number}")
+                if self.commit(ref) and not self.contains(made, ref)]  # fmt: skip
+        if refs:
+            self.in_mirror("bundle", "create", "--quiet", news, *refs, f"^{made}")
 
-    def _make(self, folder, number, default_branch, pushed):
-        name = branch_name(number)
-        if pushed:  # go on with what is on GitHub, because the branch there is never overwritten
-            self.in_mirror("fetch", "--quiet", "--no-tags", self.url, f"+refs/heads/{name}:{pushed}", token=self.token)
+    def _make(self, folder, number, default_branch):
+        """Make the folder of a task. It goes on with what is on GitHub, because the branch there is never overwritten."""
+        name, pushed = branch_name(number), f"refs/pushed/{number}"
+        github = self.commit(f"refs/github/{number}")
+        self.in_mirror("update-ref", *([pushed, github] if github else ["-d", pushed]))
         new = self.work / f"{number}.new"  # a half-made folder never gets the final name
         shutil.rmtree(new, ignore_errors=True)
         for part in ("tmp", "cache", "claude"):
             (new / part).mkdir(parents=True)
         repo = new / "repo"
         git("clone", "--quiet", "--no-hardlinks", "--template=", "--branch", default_branch, self.mirror, repo)
-        if pushed:
+        if github:
             git("-C", repo, "fetch", "--quiet", "--no-tags", "origin", f"{pushed}:refs/heads/{name}")
         git("-C", repo, "remote", "set-url", "origin", self.public_url)
         git("-C", repo, "config", "user.name", "Agent Dispatcher")
         git("-C", repo, "config", "user.email", "agent-dispatcher@localhost")
-        git("-C", repo, "switch", "--quiet", *([] if pushed else ["--create"]), name)
+        git("-C", repo, "switch", "--quiet", *([] if github else ["--create"]), name)
         new.rename(folder)
+
+    def _merge(self, number, commit, what, news, run_inside):
+        """Merge a commit into the branch of a task, in the sandbox. Safe to repeat. Return False when the folder stayed as it was."""
+        branch, safe = f"refs/heads/{branch_name(number)}", SAFE_GIT
+        return run_inside(f"""cd repo || exit 1
+{fetch_news(news)}
+{safe} merge-base --is-ancestor {commit} {branch} && exit 0
+test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse --git-path MERGE_HEAD)" || exit 1
+{safe} merge --quiet -m {shlex.quote(f'Merge {what}')} {commit} || {{ {safe} merge --abort; exit 1; }}""") is not None
+
+    def catch_up(self, number, news, run_inside):
+        """Bring the folder up to the branch on GitHub. Return False when Git cannot do it."""
+        github, pushed = self.commit(f"refs/github/{number}"), f"refs/pushed/{number}"
+        if not github or github == self.commit(pushed):
+            return True
+        if not self._merge(number, github, f"{branch_name(number)} of GitHub", news, run_inside):
+            return False
+        self.in_mirror("update-ref", pushed, github)
+        return True
 
     def take(self, number, run_inside, has_pull):
         """Copy the commits of a Worker into the mirror, and return the last one. Raises ChangesError.
@@ -160,29 +228,42 @@ class Workspaces:
             raise ChangesError(f"コミットを取り出せない: {error}") from None
         finally:
             bundle.unlink(missing_ok=True)
-        commit = self.commit(taken)
-        if has_pull and commit == self.commit(f"refs/pushed/{number}"):
+        commit, pushed, github = self.commit(taken), f"refs/pushed/{number}", self.commit(f"refs/github/{number}")
+        on_github = [f"^{old}" for old in (self.commit(pushed), github) if old]
+        if has_pull and not self.in_mirror("rev-list", "--max-count=1", commit, *on_github):
             raise ChangesError("前のPRから、新しいコミットがない")
+        if github and self.contains(commit, github):
+            self.in_mirror("update-ref", pushed, github)
         return commit
 
-    def has_old_workflows(self, number, commit, default_branch):
+    def behind(self, number, commit, default_branch, branches):
+        """Look at GitHub, and return the branch that has to be merged before a commit can be pushed, or None. Raises ChangesError."""
+        now = self._fetch(number, default_branch, branches)
+        self._refuse_rewritten(number)
+        github, pushed = self.commit(f"refs/github/{number}"), self.commit(f"refs/pushed/{number}")
+        if github and self.contains(github, commit):
+            return None
+        # Without the pushed commit, the Worker rewrote the history. A merge would hide that, and the push refuses it.
+        if github and pushed and self.contains(commit, pushed) and not self.contains(commit, github):
+            return branch_name(number)
+        return default_branch if self._has_old_workflows(commit, now) else None
+
+    def _has_old_workflows(self, commit, now):
         """Return whether the workflows changed on the default branch, but not in this task.
 
         Without the permission for workflows, GitHub refuses a branch with a workflow that no other branch has in this version.
         """
-        now = self._fetch(default_branch)
         differs = [self.in_mirror("diff", "--name-only", "--no-renames", between, "--", ".github/workflows")
                    for between in (f"{now}..{commit}", f"{now}...{commit}")]  # fmt: skip
         return bool(differs[0]) and not differs[1]
 
-    def take_in(self, number, default_branch, news, run_inside):
-        """Merge the default branch into the branch of a task. Safe to repeat. Raises ChangesError when Git cannot do it."""
+    def take_in(self, number, default_branch, what, news, run_inside):
+        """Merge the branch that behind() returned into the branch of a task. Safe to repeat. Raises ChangesError when Git cannot do it."""
         now = self.commit(f"refs/heads/{default_branch}")
-        news.unlink(missing_ok=True)
+        commit = now if what == default_branch else self.commit(f"refs/github/{number}")
         self._write_news(number, default_branch, news)
-        merge = f"{SAFE_GIT} merge --quiet -m {shlex.quote(f'Merge {default_branch}')} {now} || {{ {SAFE_GIT} merge --abort; exit 1; }}"
-        if run_inside(f"cd repo && {fetch_news(news)}\n{merge}") is None:
-            raise ChangesError(f"新しい{default_branch}を取り込めない(競合など)。`retry`すると、Workerが取り込む")
+        if not self._merge(number, commit, what if what == default_branch else f"{what} of GitHub", news, run_inside):
+            raise ChangesError(f"GitHubで進んだ{what}を取り込めない(競合など)。`retry`すると、Workerが取り込む")
         self.in_mirror("update-ref", f"refs/base/{number}", now)
 
     def changed_files(self, number, commit):
@@ -195,27 +276,27 @@ class Workspaces:
         names = self.in_mirror("log", "--format=%an %ae %cn %ce%n%B", f"refs/base/{number}..{commit}")
         yield "コミットの説明", names
         # --text, because a file could call itself binary to hide its content.
-        log = self.in_mirror("log", "--format=", "--patch", "-m", "--text", "--no-ext-diff", "--no-textconv", "--no-color",
+        log = self.in_mirror("log", "--format=commit %H %P", "--patch", "-m", "--text", "--no-ext-diff", "--no-textconv", "--no-color",
                              "--no-renames", "--unified=0", f"refs/base/{number}..{commit}")  # fmt: skip
-        place, header = "?", False
-        added = []
-        for line in log.split("\n"):
-            if line.startswith("diff --git "):
-                yield place, "\n".join(added)
-                place, header, added = line.removeprefix("diff --git "), True, []
-            elif header and line.startswith("+++ "):
-                place, header = line[4:].removeprefix("b/"), False
-                yield "ファイル名", place
-            elif line.startswith("+"):
-                added.append(line[1:])
-        yield place, "\n".join(added)
+        # No line of a patch begins with a "c".
+        for commit_and_parents, patches in groupby(f"\n{log}".split("\ncommit ")[1:], lambda text: text.partition("\n")[0]):
+            first, *others = [list(added(patch)) for patch in patches]
+            # A merge has a patch for each parent that it differs from. What a parent has too, such as the default branch, is not new.
+            if len(others) + 1 < len(commit_and_parents.split()) - 1:
+                continue
+            for other in map(set, others):
+                first = [line for line in first if line in other]
+            for place, lines in groupby(first, lambda line: line[0]):
+                yield place, "\n".join(text for _, text in lines)
 
     def push(self, number, commit, default_branch):
         """Push one commit to the branch of a task. Never overwrites, and never touches another branch."""
         name = branch_name(number)
         if name == default_branch:
             raise WorkspaceError("既定のブランチにはpushしません")
-        self.in_mirror("push", "--quiet", self.url, f"{commit}:refs/heads/{name}", token=self.token)
+        github = self.commit(f"refs/github/{number}")
+        if not github or not self.contains(github, commit):  # after a crash, the developer may already have added commits to it
+            self.in_mirror("push", "--quiet", self.url, f"{commit}:refs/heads/{name}", token=self.token)
         self.in_mirror("update-ref", f"refs/pushed/{number}", commit)
 
     def remove(self, number):
