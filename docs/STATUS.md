@@ -12,8 +12,6 @@ Phase 0(実現性の確認)、Phase 2(最小構成)、Phase 3(自律的な連続
 
 開発PCでは、runtime-inspector-for-zephyrを見張るサービス`agent-dispatcher@zephyr`と、WSL2を開いたままにするWindowsのタスクが動いています。`agent-dispatcher-test`を見張る`agent-dispatcher@test`は、検証シナリオが終わったので、2026-12-28に止め、自動で始まる設定も切りました。また使うときは、`systemctl --user start agent-dispatcher@test`で始めます。公開リポジトリ`sa-kei728/stepreel`を見張っていた`agent-dispatcher@stepreel`も、開発を凍結してリポジトリをArchiveにしたので、2026-12-28に止め、自動で始まる設定を切りました。戻し方は[凍結のissue](https://github.com/sa-kei728/stepreel/issues/63)にあります。
 
-stepreelは、2026-12-28に開発を凍結しました([stepreelの#63](https://github.com/sa-kei728/stepreel/issues/63))。`agent-dispatcher@stepreel`は動いていますが、一時停止にしてあり、新しいIssueを始めません。凍結が終わったら、`resume`で続けます。
-
 | 機能 | 内容 | 状態 |
 |---|---|---|
 | [F01](features/F01-task-selection.md) | タスクの選択 | 完了 |
