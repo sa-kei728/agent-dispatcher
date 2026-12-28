@@ -8,7 +8,7 @@ from unittest import mock
 
 from helpers import SandboxTest
 
-from agent_dispatcher import github, publish, workspace
+from agent_dispatcher import github, publish, worker, workspace
 from agent_dispatcher.publish import pull_body, pull_section
 
 COMMIT = "echo {0} >> {1} && git add {1} && git commit --quiet --message='{0}'"
@@ -52,7 +52,7 @@ class ResultsTest(Base):
         self.github.add(1)
         self.behaviour({1: {"report": REPORT}})
         task = self.until(1, "失敗")
-        self.assertEqual((task["kind"], task["reason"]), ("検証の失敗", "tests(終了コード3)"))
+        self.assertEqual((task["kind"], task["reason"]), ("検証の失敗", "tests(1回目: 終了コード3、2回目: 終了コード3)"))
         self.assertEqual((self.github.pulls, self.refs()), ([], {"main"}))
         self.assertIn("output-of-the-test", self.command("logs", "1")[1])
         for _ in range(2):
@@ -61,7 +61,7 @@ class ResultsTest(Base):
         self.assertIn("検証の失敗", comment)
         self.assertIn("retry", comment)
         self.assertNotIn("output-of-the-test", comment)
-        self.assertEqual(len(task["runs"]), 1)  # F04-6: no second try
+        self.assertEqual(len(task["runs"]), 1)  # F04-6: no second try of the Worker
 
     def test_f03_3_a_pull_request_for_the_issue(self):
         seen = 'test -z "$CLAUDE_CODE_OAUTH_TOKEN" && ! grep -q sk-ant "$HOME"/.config/agent-dispatcher/claude-token && grep -q 1 work.txt'
@@ -336,6 +336,110 @@ class ResultsTest(Base):
         self.behaviour({1: {"shell": f"rm -rf .git && ln -s {private}/.git .git"}})
         self.assertEqual(self.until(1, "失敗")["kind"], "変更の不備")
         self.assertEqual(self.refs(), {"main"})
+
+
+class SecondRunTest(Base):
+    """F03-12 to F03-16: a verification command that failed runs once more."""
+
+    COUNT = "echo x >> ../tmp/{0}; "
+    FIRST = "test $(wc -l < ../tmp/{0}) = 1"
+
+    def ran(self, name, number=1):
+        """Return how often a command ran. It counts in a file outside of the repository."""
+        return len((self.state / f"work/{number}/tmp/{name}").read_text(encoding="utf-8").splitlines())
+
+    def flaky(self, name="flaky", then=""):
+        return verify(name, f"{self.COUNT.format(name)}if {self.FIRST.format(name)}; then echo first-output; exit 3; fi; echo second-output{then}")
+
+    def test_f03_12_and_f03_13_passed_on_the_second_run(self):
+        self.write_config(self.config + self.flaky() + verify("steady", self.COUNT.format("steady")))
+        self.github.add(1)
+        task = self.until(1, "レビュー待ち")
+        self.assertEqual((self.ran("flaky"), self.ran("steady"), self.calls(1), len(task["runs"])), (2, 1, 1, 1))
+        body = self.github.pulls[0]["body"]
+        top = body[: body.index("agent-dispatcher:end")]
+        self.assertIn("**1回目に失敗し、やり直しで通った検証**\n> - flaky: 1回目は終了コード3\n", top)
+        self.assertNotIn("steady: 1回目", body)
+        self.assertNotIn("未確認", body)
+        self.assertIn("検証「flaky」: やり直しで成功、1回目は終了コード3", self.command("status", "1")[1])
+        self.assertNotIn("steady", self.command("status", "1")[1])
+        logs = self.command("logs", "1")[1]
+        self.assertLess(logs.index("first-output"), logs.index("second-output"))
+
+    def test_f03_12_failed_twice(self):
+        self.write_config(self.config + self.flaky("other") + verify("broken", self.COUNT.format("broken") + "exit $(wc -l < ../tmp/broken)"))
+        self.github.add(1)
+        task = self.until(1, "失敗")
+        self.assertEqual((task["kind"], task["reason"]), ("検証の失敗", "broken(1回目: 終了コード1、2回目: 終了コード2)"))
+        for _ in range(3):
+            self.once()
+        self.assertEqual((self.ran("broken"), self.calls(1)), (2, 1))
+        self.assertEqual((self.github.pulls, self.refs()), ([], {"main"}))
+        self.assertIn("検証「other」: やり直しで成功、1回目は終了コード3", self.command("status", "1")[1])
+
+    def test_f03_13_not_checked_on_the_second_run(self):
+        self.write_config(self.config + self.flaky(then=" skipped=1") + 'not_run = "skipped="\n')
+        self.github.add(1)
+        self.until(1, "レビュー待ち")
+        body = self.github.pulls[0]["body"]
+        self.assertIn("検証「flaky」: 出力に`skipped=`がある", body)
+        self.assertIn("flaky: 1回目は終了コード3", body)
+        self.assertIn("検証「flaky」: やり直しで未確認、1回目は終了コード3", self.command("status", "1")[1])
+
+    def test_f03_14_the_second_run_sees_the_commit(self):
+        spoil = "echo spoiled > a.txt; git add a.txt; echo y > new.txt; mkdir -p build sub; echo z > build/kept; git init --quiet sub; exit 1"
+        clean = 'test "$(cat a.txt)" = a && test ! -e new.txt && test ! -e sub && test -e build/kept'
+        command = f"{self.COUNT.format('all')}if {self.FIRST.format('all')}; then {spoil}; fi; {clean}"
+        self.write_config(self.config + verify("snapshots", command))
+        self.github.add(1)
+        self.behaviour({1: {"shell": COMMIT.format("build", ".gitignore")}})
+        self.until(1, "レビュー待ち")
+        self.assertEqual(self.ran("all"), 2)
+
+    def test_f03_14_no_second_run_when_the_folder_cannot_be_restored(self):
+        self.write_config(self.config + verify("tests", self.COUNT.format("all") + "touch .git/index.lock; exit 1"))
+        self.github.add(1)
+        task = self.until(1, "失敗")
+        self.assertEqual((task["kind"], self.ran("all")), ("検証の失敗", 1))
+        self.assertIn("tests(終了コード1。作業領域をコミットの内容に戻せず、やり直していない)", task["reason"])
+
+    def crash_in_the_second_run(self):
+        """Let the Dispatcher die right after it started the second run of a command that always fails."""
+        self.write_config(self.config + verify("tests", self.COUNT.format("all") + "sleep 1; exit 1"))
+        self.github.add(1)
+        self.until(1, "検証中")
+        self.wait_for(lambda: not self.is_active(1))
+        original = worker.Workers.launch_check
+
+        def crashing(*args, **kwargs):
+            original(*args, **kwargs)
+            raise KeyboardInterrupt
+
+        with mock.patch.object(worker.Workers, "launch_check", crashing), self.assertRaises(KeyboardInterrupt):
+            for _ in range(10):
+                self.once()
+
+    def test_f03_15_a_crash_in_the_second_run(self):
+        self.crash_in_the_second_run()
+        self.until(1, "失敗")
+        self.assertEqual(self.ran("all"), 2)
+
+    def test_f03_15_a_second_run_without_a_result_does_not_count(self):
+        self.crash_in_the_second_run()
+        self.wait_for(lambda: not self.is_active(1))
+        max((self.state / "logs/1").rglob("end"), key=lambda path: path.stat().st_mtime).unlink()  # as after a loss of power
+        self.assertIn("2回目: 終了コード1", self.until(1, "失敗")["reason"])
+        self.assertEqual(self.ran("all"), 3)
+
+    def test_f03_16_no_second_run_after_a_limit(self):
+        eat = "python3 -c \"b'x' * (3 << 30)\""
+        self.write_config(self.config + "memory_gb = 1\ntask_minutes = 1\n" + verify(
+            "tests", f"{self.COUNT.format('all')}case $(git symbolic-ref HEAD) in */issue-1) sleep 600;; *) {eat};; esac"))  # fmt: skip
+        self.github.add(1)
+        self.github.add(2)
+        self.assertEqual(self.until(2, "失敗")["reason"], "tests(メモリ不足)")
+        self.assertEqual(self.until(1, "失敗", seconds=120)["reason"], "tests(時間切れ)")
+        self.assertEqual((self.ran("all", 1), self.ran("all", 2)), (1, 1))
 
 
 class SecretTest(Base):

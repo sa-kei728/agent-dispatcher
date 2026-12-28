@@ -1,7 +1,7 @@
 """Verify what a Worker did, and turn it into a pull request, comments, and issues."""
 
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from agent_dispatcher.redact import Rules
 from agent_dispatcher.store import Kind, State
 from agent_dispatcher.tasks import branch_name
 from agent_dispatcher.worker import NEWS, Check
-from agent_dispatcher.workspace import ChangesError, WorkspaceError
+from agent_dispatcher.workspace import ChangesError, WorkspaceError, restore
 
 WAITS = (timedelta(minutes=1), timedelta(minutes=5))  # before a transient failure is tried again. The last one repeats.
 BEGIN, END = f"{MARK}:begin -->", f"{MARK}:end -->"
@@ -41,11 +41,15 @@ def pull_section(report, checks, requirements):
     if not checks:
         unsure.append("検証コマンドが1つも設定されていない")
     unsure += [f"Workerの報告: {text}" for text in report["unverified"]]
+    unstable = [f"{check['name']}: 1回目は{check['first']}" for check in checks if check.get("first")]
     parts = []
     if requirements:
         parts.append("> [!IMPORTANT]\n> **要求を定めたファイルを変えています**\n" + quoted("\n".join(f"- `{name}`" for name in requirements)))
     if unsure:
         parts.append("> [!WARNING]\n> **未確認**\n" + quoted("\n".join(f"- {' '.join(text.split())}" for text in unsure)))
+    if unstable:
+        parts.append("> [!WARNING]\n> **1回目に失敗し、やり直しで通った検証**\n" + quoted("\n".join(f"- {text}" for text in unstable))
+                     + "\n>\n> 変更が原因で不安定になったのかを、確かめてください。")  # fmt: skip
     if checks:
         rows = [f"| {check['name']} | {check['result']} | {check['detail']} |" for check in checks]
         parts.append("Dispatcherが、隔離の中で実行した結果です。\n\n| 検証 | 結果 | 補足 |\n|---|---|---|\n" + "\n".join(rows))
@@ -103,12 +107,13 @@ class Publisher:
             run = self.store.note(run, commit=commit)
         checks = []
         for place, command in enumerate(self.config.verify, 1):
-            check = self.workers.check(run, place, command)
+            check = self.check(run, work, place, command)
             if not check:
-                self.workers.launch_check(run, work, place, command)
                 return
             checks.append(check)
-        failed = [f"{check.name}({check.detail})" for check in checks if check.result == Check.FAILED]
+        run = self.store.note(run, checks=[asdict(check) for check in checks])
+        failed = [f"{check.name}({f'1回目: {check.first}、2回目: ' if check.first else ''}{check.detail})"
+                  for check in checks if check.result == Check.FAILED]  # fmt: skip
         if failed:
             self.store.end(number, Kind.VERIFY, "、".join(failed))
             return
@@ -118,8 +123,25 @@ class Publisher:
             return
         changed = set(self.workspaces.changed_files(number, run.result["commit"]))
         requirements = [name for name in self.config.requirement_files if name in changed]
-        self.store.note(run, checks=[asdict(check) for check in checks], requirements=requirements)
+        self.store.note(run, requirements=requirements)
         self.store.move(number, State.PUBLISHING)
+
+    def check(self, run, work, place, command):
+        """Return the last result of a verification command, or None after starting a run of it. Only a failure gets a second run."""
+        first = self.workers.check(run, place, command)
+        if not first:
+            self.workers.launch_check(run, work, place, command)
+            return None
+        if not first.may_run_again:
+            return first
+        second = self.workers.check(run, place, command, again=True)
+        if second:
+            return replace(second, first=first.detail)
+        # The first run may have changed files, and then the second one would not check the commit.
+        if self.workers.inside(run.issue, work, restore(run.result["commit"])) is None:
+            return replace(first, detail=f"{first.detail}。作業領域をコミットの内容に戻せず、やり直していない")
+        self.workers.launch_check(run, work, place, command, again=True)
+        return None
 
     def secrets(self, number, result):
         """Return the kind and the place of each secret that would go to GitHub, but never the secret itself."""

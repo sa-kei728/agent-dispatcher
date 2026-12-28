@@ -35,6 +35,11 @@ def fetch_news(news):
     return f"if [ -e {news} ]; then {SAFE_GIT} fetch --quiet {news} '+refs/heads/*:refs/remotes/origin/*' || exit 1; fi"
 
 
+def restore(commit):
+    """Return the shell command that puts the folder of a task back to a commit. What Git ignores stays."""
+    return f"cd repo && {SAFE_GIT} reset --quiet --hard {commit} && {SAFE_GIT} clean --quiet -ffd"  # twice f: also other repositories
+
+
 def git(*args, token=None):
     """Run git without the settings, credentials, and hooks of the user."""
     env = {
