@@ -166,6 +166,38 @@ class CheckDocsTest(unittest.TestCase):
                 self.write("docs/b.md", f"[x]({bad})")
                 self.assert_problem(bad)
 
+    def test_translation_with_another_shape(self) -> None:
+        english = "# A\n## B\n- c\n\n```sh\n# a comment\nrun\n```\n"
+        for folder in ("", "interfaces/"):
+            name = f"docs/ja/{folder}a.md"
+            with self.subTest(name):
+                self.write(f"docs/{folder}a.md", english)
+                self.write(name, "# あ\n## い\n- う\n\n```sh\nrun\n```\n")
+                self.assertEqual(check(self.root), [])
+                self.write(name, "# あ\n## い\n### え\n- う\n\n```sh\nrun\n```\n")
+                self.assert_problem(f"{name}: 1 headings of level 3, but 0 in English")
+                self.write(name, "# あ\n## い\n- う\n\n```sh\nrun\nstop\n```\n")
+                self.assert_problem(f"{name}: 2 lines of code, but 1 in English")
+                self.write(name, english)
+
+    def test_translation_without_its_english_document(self) -> None:
+        self.write("docs/ja/interfaces/a.md", "# あ\n")
+        self.assert_problem("docs/ja/interfaces/a.md: the English document is missing")
+
+    def test_translation_of_the_readme(self) -> None:
+        self.write("README.md", "# A\n## B\n")
+        self.write("README.ja.md", "# あ\n")
+        self.assert_problem("README.ja.md: 0 headings of level 2, but 1 in English")
+
+    def test_section_that_the_instructions_name(self) -> None:
+        self.write("docs/rules.md", "# Rules\n## 1. Work\n### Records of changes\n")
+        for text in ("says more under", "says under", "lists the places, and says more under"):
+            with self.subTest(text):
+                self.write("AGENTS.md", f'`docs/rules.md` {text} "Work" and `docs/rules.md` {text} "Records of changes".')
+                self.assertEqual(check(self.root), [])
+                self.write("AGENTS.md", f'`docs/rules.md` {text} "Records".')
+                self.assert_problem('AGENTS.md: docs/rules.md has no section "Records"')
+
 
 if __name__ == "__main__":
     unittest.main()

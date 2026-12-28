@@ -57,7 +57,7 @@ The skill [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md
 8. Failure cases of each interface with an answer
 9. Open contradictions
 
-Do not change how an indicator is counted in one project only. The results could no longer be compared. Change the skill in this template first, then copy the file to the other projects.
+Do not change how an indicator is counted in one project only. The results could no longer be compared. Change the skill in the template. Each project then takes the change in by itself, as [Rules from the template](rules.md#rules-from-the-template) says.
 
 [runtime-inspector-for-zephyr](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/requirements.md) is an example (in Japanese). It also has a script that checks some of the indicators.
 
