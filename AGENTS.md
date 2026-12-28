@@ -43,6 +43,7 @@ Run the first two on Linux or WSL2, in the repository.
 - When all open work waits for something outside the project, such as an answer, do not only report the wait. Review the requirements and propose what to do next, as step 7 of `.claude/skills/refine-requirements/SKILL.md` says.
 - Use the sections of `.github/pull_request_template.md` for every pull request.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
+- When the user has to fill in a web page, such as the one that creates a token, give a link that fills in as much as the site supports. Look the parameters up in the documentation of the site, and do not guess them. Say what is left to enter by hand. Never put a secret or personal data in a link.
 - Never commit secrets, credentials, or personal data.
 - `docs/rules.md` lists every rule, and holds the ones for versions, releases, updates, and the settings on GitHub. Read it before you do such work. When a rule or a setting changes, update it in the same change.
 - Never move or delete a tag of a release. If something fails after the tag, fix it and use the next version.
