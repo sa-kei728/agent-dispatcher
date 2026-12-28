@@ -13,7 +13,8 @@ This template provides a starting point for agent-driven development in any lang
 | `CLAUDE.md` | Makes Claude Code load `AGENTS.md` |
 | `.claude/settings.json` | Declares the [pstack plugin](harness.md) and lets Claude Code read its files |
 | `.claude/skills/pstack-auto/` | Lets Claude Code [pick a pstack skill](harness.md#use) for you |
-| `.claude/skills/refine-requirements/` | Steps to [refine requirements](#refine-requirements), with nine indicators that are the same in every project |
+| `.claude/skills/freeze-project/` | Steps to [freeze a project](#freeze-a-project) and to learn from it |
+| `.claude/skills/refine-requirements/` | Steps to settle the concept and [refine requirements](#refine-requirements), with nine indicators that are the same in every project |
 | `.claude/skills/track-work/` | Rules to [record work in issues](#track-work-in-issues) |
 | `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md` | Forms for issues and pull requests, in Japanese with short English descriptions |
 | `docs/` | Documents in English |
@@ -35,7 +36,7 @@ If you maintain the template, first turn on **Settings > General > Template repo
 
 - [ ] Fill in `README.md` and `README.ja.md`.
 - [ ] Fill in the project summary and commands in `AGENTS.md`.
-- [ ] Write the first requirements in `docs/requirements.md`. Ask the agent to follow the skill `refine-requirements`. If the project needs no requirements, delete the skill and its rule in `AGENTS.md`.
+- [ ] Settle the concept with the agent, and look at one whole sample, before anything is built. Then write the first requirements in `docs/requirements.md`. Ask the agent to follow the skill `refine-requirements`. If the project needs no requirements, delete the skill and its rule in `AGENTS.md`.
 - [ ] Check that **Issues** is on in the settings of the repository. If the project does not use issues, delete `.github/ISSUE_TEMPLATE/`, the skill `track-work`, and its rule in `AGENTS.md`.
 - [ ] Add a `LICENSE` file if you need one. The template does not include one.
 - [ ] Add ignore rules for your language to `.gitignore`.
@@ -44,6 +45,8 @@ If you maintain the template, first turn on **Settings > General > Template repo
 - [ ] Delete `docs/template-usage.md`, `docs/ja/template-usage.md`, and the README links to them.
 
 ## Refine requirements
+
+Before the first requirement, the agent settles seven points of the concept with you: people, value, good and bad examples, the field, the material, the judge, and the largest risk. It then shows you one whole result, made by hand from real input. The indicators below cannot replace this: they can all be full while the concept is wrong.
 
 The skill [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) tells the agent how to write requirements, how to look for gaps and contradictions, and how to count nine indicators:
 
@@ -60,6 +63,10 @@ The skill [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md
 Do not change how an indicator is counted in one project only. The results could no longer be compared. Change the skill in the template. Each project then takes the change in by itself, as [Rules from the template](rules.md#rules-from-the-template) says.
 
 [runtime-inspector-for-zephyr](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/requirements.md) is an example (in Japanese). It also has a script that checks some of the indicators.
+
+## Freeze a project
+
+When you stop a project, the agent follows the skill [`freeze-project`](../.claude/skills/freeze-project/SKILL.md). It stops the work, the monthly inspection, and the pull requests of Dependabot, says so in the repository, looks back on the course, writes down what has to be clear before the project or a similar one goes on, and brings the general lessons to this template. Only you end a freeze.
 
 ## Track work in issues
 
