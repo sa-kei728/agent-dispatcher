@@ -14,59 +14,17 @@
 
 ### コマンド
 
-| コマンド | 動作 |
-|---|---|
-| `check` | 設定、必要なプログラムとその版、GitHubとClaudeの認証、隔離が働くことを確かめる |
-| `plan` | 次に開始するタスクと、開始しないタスクの理由を表示する。何も変えない |
-| `run` | Dispatcherを動かす。常駐させるときは、systemdがこれを呼ぶ。`--once`は、確認を1回だけ行って終わる |
-| `stop` | 新しいタスクを始めず、動いているWorkerが終わったら終了する。`--now`はWorkerも止める |
-| `pause`、`resume` | 新しいタスクの開始を止める、再び始める。`resume`は、利用制限と認証エラーによる停止も解く。一時停止していなければ、使用割合による停止も解く |
-| `status [番号]` | 全体、または1つのタスクの状態 |
-| `logs <番号>` | ログ。`--follow`で続きを待つ |
-| `cancel <番号>` | 1つのWorkerを止める |
-| `retry <番号>` | 失敗、停止、要確認のタスクを、もう一度始められるようにする |
-| `discard <番号>` | 作業領域と記録を捨てる |
+コマンド、終了コード、`--json`の項目は、[コマンド](../ja/interfaces/cli.md)で決めています。
 
-どのコマンドも、`--config`で設定を選びます。設定が1つしかなければ省けます。`status`と`plan`には`--json`があります。終了コードは、成功が0、設定か使い方の誤りが2、それ以外の失敗が1です。
+- 端末のない環境でも使えるように、質問をするコマンドは作りません。
+- 設定か使い方の誤りは、ほかの失敗と別の終了コードにします。やり直しても直らないので、サービスが再起動を続けないためです。
 
 ### 設定
 
-TOMLで書き、対象リポジトリの外に置きます。例は、最初の対象リポジトリのものです。
+項目、型、範囲、既定値は、[設定](../ja/interfaces/configuration.md)で決めています。
 
-```toml
-repository = "sa-kei728/runtime-inspector-for-zephyr"
-approvers = ["sa-kei728"]
-requirement_files = ["docs/requirements.md"]
-
-[limits]
-workers = 2
-starts_per_day = 40
-waiting_for_review = 3
-task_minutes = 60
-memory_gb = 6
-stop_at_5h_percent = 90
-stop_at_week_percent = 80
-
-[sandbox]
-read = ["~/zephyrproject", "~/zephyr-sdk-1.0.1", "~/.cmake"]  # ~/.cmakeには、SDKの場所の記録がある
-write = []
-hosts = ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org"]
-
-[[verify]]
-name = "documents"
-command = "python3 scripts/check_docs.py"
-
-[[verify]]
-name = "tests"
-command = "python3 -m unittest discover tests"
-not_run = "skipped="
-```
-
-Claude Codeに必要な通信先は、書かなくても許可します。
-
-- `sandbox`の`read`と`write`には、ホームフォルダーの全体や、認証情報のあるフォルダー(`~/.ssh`など)を書けません。
-- `secret_patterns`に、秘密とみなす形式を正規表現で加えられます(F06)。
-- GitHubのトークンは`~/.config/agent-dispatcher/github-token`に、本人だけが読めるように置きます。対象リポジトリだけの、Contents、Issues、Pull requestsの権限が要ります。`plan`だけなら読み取り、`run`には書き込みです。対象リポジトリが2つ以上なら、`github_token_file`で、設定ごとに別のファイルを指定します。
+- ファイルは、対象リポジトリの外に置きます(REQ-040)。Workerが、自分の上限や許可者を変えられないようにするためです。
+- 最初の対象リポジトリでは、`sandbox.read`に`~/zephyrproject`、`~/zephyr-sdk-1.0.1`、`~/.cmake`を書きます。`~/.cmake`には、SDKの場所の記録があります。
 
 ### 常駐
 
@@ -74,8 +32,8 @@ WSL2ではない実機のUbuntu 24.04は、既定の設定(AppArmor)で`bwrap`�
 
 手順は[インストールと常駐](../ja/install.md)にあります。登録は開発者が行います。
 
-- `scripts/install.sh`が、コミット済みの版を`~/.local/share/agent-dispatcher/`に複製し、systemdのユーザーサービスを置きます。開発中の変更は、もう一度入れるまで効きません。
-- サービスは、設定の誤り(終了コード2)では再起動しません。ほかの失敗では、60秒後に再起動します。
+- 入れたものの場所と、サービスの設定は、[サービスとファイルの置き場所](../ja/interfaces/service.md)で決めています。
+- 開発中の変更は、もう一度入れるまで効きません。
 
 ## 受け入れ条件
 
