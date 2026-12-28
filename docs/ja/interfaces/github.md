@@ -23,8 +23,9 @@ Dispatcherは、Issueの次のラベルを読みます。ラベルを付ける�
 | `agent:ready` | 今の題名と本文のまま、Dispatcherが作業することを、許可者が認める |
 | `priority:high` | 優先度のラベルがないIssueより先に始める |
 | `priority:low` | それらの後に始める |
+| `agent:chat` | チャットのセッションのエージェントが作業中。外れるまで、DispatcherはWorkerを起動しない。すでに動いているWorkerは続ける |
 
-開始の条件のすべては、[F01](../../features/F01-task-selection.md)にあります。チャットのセッションのエージェントは、[誰が何をしているか](../rules.md#誰が何をしているか)のとおりに、ラベル`agent:chat`と`needs:user`を使います。Dispatcherは、この2つを読みません。
+開始の条件のすべては、[F01](../../features/F01-task-selection.md)にあります。チャットのセッションのエージェントは、[誰が何をしているか](../rules.md#誰が何をしているか)のとおりに、`agent:chat`を付けます。`needs:user`などのほかのラベルは、Dispatcherは読みません。
 
 ## 人ができること
 

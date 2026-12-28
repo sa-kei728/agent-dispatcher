@@ -75,6 +75,16 @@ class PlanTest(CommandTest):
         issue["lastEditedAt"] = issue["labeled"][0]["createdAt"]
         self.assertEqual(self.plan()[0], [])
 
+    def test_f01_9_not_while_an_agent_in_a_chat_works_on_it(self):
+        self.github.add(1, labels=["agent:chat"])
+        self.github.add(2)
+        self.github.add(3, ready_by=None, labels=["agent:chat"])  # not approved, so it is no candidate
+        start, refused = self.plan()
+        self.assertEqual((start, list(refused)), ([2], [1]))
+        self.assertIn("agent:chat", refused[1])
+        self.github.unlabel(1, "agent:chat")  # the approval still counts
+        self.assertEqual(self.plan(), ([1, 2], {}))
+
     def test_acceptance_criteria(self):
         bodies = {
             "none": "説明だけ",

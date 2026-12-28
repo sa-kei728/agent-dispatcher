@@ -90,7 +90,7 @@ gh label create "agent:chat" --repo owner/name --color 1D76DB --description "An 
 gh label create "needs:user" --repo owner/name --color D93F0B --description "Waits for an answer of the user"
 ```
 
-The Dispatcher does not read the last two. The agents in chat sessions use them, as [Who works on what](rules.md#who-works-on-what) says.
+The agents in chat sessions use the last two, as [Who works on what](rules.md#who-works-on-what) says. The Dispatcher starts no issue with `agent:chat`, and does not read `needs:user`.
 
 All settings are in [Configuration](interfaces/configuration.md). Then try it. Neither command changes anything on GitHub:
 

@@ -4,10 +4,12 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from agent_dispatcher.store import NEW_APPROVAL_RESTARTS, Kind, State
+from agent_dispatcher.config import Config
+from agent_dispatcher.store import NEW_APPROVAL_RESTARTS, Kind, Record, State
 
 PRIORITIES = ("priority:high", None, "priority:low")
 READY = "agent:ready"
+CHAT = "agent:chat"  # an agent in a chat session works on the issue
 DAY = timedelta(hours=24)
 
 
@@ -85,20 +87,35 @@ def has_content(body, heading):
     return bool(rest.strip())
 
 
-def refusal(issue, record, snapshot, config, now):
-    """Return why an approved issue does not start: a text, or a kind and a text when the developer must act. Or None."""
+def held_by_record(issue: Issue, record: Record, now: datetime) -> str | None:
+    """Return the state of a task that ran before, unless it goes on now."""
+    if record.wake_at and record.state is not State.PUBLISHING:
+        return f"{record.state}: {record.reason}。{record.wake_at.astimezone():%m-%d %H:%M}から続ける" if record.wake_at > now else None
+    if record.state in NEW_APPROVAL_RESTARTS and issue.approval.at > record.approved_at:
+        return None
+    return f"{record.state}: {record.reason or record.kind.label}" if record.kind else str(record.state)
+
+
+def not_yet(issue: Issue, record: Record | None, config: Config, now: datetime) -> str | None:
+    """Return why an approved issue has to wait, whatever its text says. Nothing is recorded, so it starts when the reason is gone."""
     if not issue.approval or issue.approval.by not in config.approvers:
         return f"許可者ではない人が{READY}を付けた"
     if issue.changed_at and issue.changed_at >= issue.approval.at:
         return f"許可の後に題名か本文が変わった。確かめてから{READY}を付け直す"
-    if record and record.wake_at and record.state is not State.PUBLISHING:
-        if record.wake_at > now:
-            return f"{record.state}: {record.reason}。{record.wake_at.astimezone():%m-%d %H:%M}から続ける"
-    elif record and not (record.state in NEW_APPROVAL_RESTARTS and issue.approval.at > record.approved_at):
-        return f"{record.state}: {record.reason or record.kind.label}" if record.kind else str(record.state)
+    if record and (held := held_by_record(issue, record, now)):
+        return held
+    if CHAT in issue.labels:
+        return f"チャットのエージェントが作業中({CHAT}が付いている)。外れると始める"
     open_dependencies = [item.name for item in issue.dependencies if not item.completed]
     if open_dependencies:
         return f"依存待ち: {'、'.join(open_dependencies)}"
+    return None
+
+
+def refusal(issue, record, snapshot, config, now):
+    """Return why an approved issue does not start: a text, or a kind and a text when the developer must act. Or None."""
+    if reason := not_yet(issue, record, config, now):
+        return reason
     wanted = config.acceptance_headings
     names = [wanted[issue.type]] if issue.type in wanted else list(wanted.values())
     if not any(has_content(issue.body, name) for name in names):
