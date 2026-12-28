@@ -23,6 +23,8 @@ class FakeGitHub:
         self.repository = repository
         self.issues, self.branches, self.pulls, self.requests, self.origin = {}, [], [], [], None
         self.clock = datetime.now(UTC).replace(microsecond=0) - timedelta(days=2)
+        self.labels = ["bug"]  # of the repository
+        self.may_create_labels = True
         self.change_answer = lambda answer: answer
         self.status = None  # an HTTP status that every request gets
         fake = self
@@ -133,6 +135,8 @@ class FakeGitHub:
     def answer(self, query, variables):
         if query.lstrip().startswith("mutation"):
             return self.write(query, variables["input"])
+        if "viewer {" in query:
+            return {"data": {"viewer": {"login": VIEWER}}}
         if f"{variables['owner']}/{variables['name']}" != self.repository:
             return {"data": {"repository": None}, "errors": [{"type": "NOT_FOUND", "message": "Could not resolve to a Repository"}]}
         opened = [issue for issue in self.issues.values() if issue["state"] == "OPEN"]
@@ -149,6 +153,8 @@ class FakeGitHub:
             found = {"issue": {"comments": self.page(self.issues[variables["number"]]["comments"], variables, 100)}}
         elif "issue(number" in query:
             found = {"issue": {"id": f"issue-{variables['number']}"}}
+        elif "labels(first: 100, after" in query:
+            found = {"labels": self.page([{"name": name} for name in self.labels], variables, 100)}
         elif "nodes { title }" in query:
             found = {"issues": self.page([{"title": issue["title"]} for issue in opened], variables, 100)}
         else:
@@ -175,6 +181,12 @@ class FakeGitHub:
         if "addComment(" in query:
             self.comment(int(values["subjectId"].removeprefix("issue-")), values["body"], by=VIEWER)
             return {"data": {"addComment": {"subject": {"id": values["subjectId"]}}}}
+        if "createLabel(" in query:
+            if not self.may_create_labels:
+                return {"data": None, "errors": [{"type": "FORBIDDEN", "message": "Resource not accessible by personal access token"}]}
+            assert values["name"] not in self.labels and len(values["color"]) == 6, values
+            self.labels.append(values["name"])
+            return {"data": {"createLabel": {"label": {"name": values["name"]}}}}
         if "createIssue(" in query:
             number = max(self.issues, default=0) + 1
             kind = values.get("issueTypeId", "").removeprefix("type-") or None

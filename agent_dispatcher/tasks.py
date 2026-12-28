@@ -7,7 +7,8 @@ from datetime import datetime, timedelta
 from agent_dispatcher.config import Config
 from agent_dispatcher.store import NEW_APPROVAL_RESTARTS, Kind, Record, State
 
-PRIORITIES = ("priority:high", None, "priority:low")
+HIGH, LOW = "priority:high", "priority:low"
+PRIORITIES = (HIGH, None, LOW)
 READY = "agent:ready"
 CHAT = "agent:chat"  # an agent in a chat session works on the issue
 DAY = timedelta(hours=24)

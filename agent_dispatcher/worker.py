@@ -23,6 +23,8 @@ CLAUDE_HOST = "api.anthropic.com"
 UNUSED_HOSTS = ("example.com", "example.org", "example.net")  # the probe tries one that is not allowed
 TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"
 HIDDEN = ("/home", "/mnt", "/root", "/run", "/tmp")  # all places of Unix sockets, see D-012
+# The other programs that a Worker needs, each with its package in Ubuntu.
+PROGRAMS = {"git": "git", "bwrap": "bubblewrap", "socat": "socat", "rg": "ripgrep", "python3": "python3", "systemd-run": "systemd"}
 MINIMUM = {"claude": (2, 1, 358), "srt": (0, 0, 84)}
 WINDOWS_PROGRAM = Path("/mnt/c/Windows/System32/cmd.exe")
 STOP_SECONDS = 30

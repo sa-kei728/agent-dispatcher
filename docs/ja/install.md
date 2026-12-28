@@ -40,33 +40,37 @@ sudo systemctl reload apparmor
 
 これで、自分のアカウントのどのプログラムも`bwrap`を使えるようになります。制限をPC全体で切るよりは、影響が小さくなります。
 
-## 2. トークンを置く
+## 2. 対象リポジトリを加える
 
-| `~/.config/agent-dispatcher/`のファイル | 内容 |
-|---|---|
-| `claude-token` | `claude setup-token`が表示するトークン。`sk-ant-oat`で始まる |
-| `github-token` | 対象リポジトリだけの[fine-grained token](https://github.com/settings/personal-access-tokens/new?name=agent-dispatcher&description=Agent+Dispatcher&expires_in=90&contents=write&issues=write&pull_requests=write)。Contents、Issues、Pull requestsの読み書きの権限を付ける |
-
-リンクを開くと、名前、権限、90日の期限が入力済みになります。リポジトリだけは、GitHubの仕組みで入力済みにできません。**Repository access**で**Only select repositories**を選び、対象リポジトリを選んでください。期限が切れる前に、新しいトークンを作ります。
-
-ファイルごとに1回実行します。貼った内容は画面に出ません。
+Dispatcherに任せるリポジトリごとに、端末で1回実行します。
 
 ```sh
-mkdir -p ~/.config/agent-dispatcher
-(umask 077; read -rsp "token: " t; printf '%s' "$t" > ~/.config/agent-dispatcher/github-token)
+~/.local/bin/agent-dispatcher add owner/name
 ```
 
-トークンは、チャットやIssueに貼らないでください。
+足りないものを聞いてから、作るものを示します。`y`と答えるまで、何も変えません。
 
-**対象リポジトリが2つ以上のとき:** GitHubのトークンをリポジトリごとに作り、`github-token-<名前>`のような別のファイルに置きます。手順3の設定で、`[limits]`より上に`github_token_file = "~/.config/agent-dispatcher/github-token-<名前>"`と書きます。
+- **トークン。** 貼った内容は画面に出ません。トークンは、チャットやIssueに貼らないでください。
+  - GitHub: このリポジトリだけのfine-grained tokenです。Contents、Issues、Pull requestsの読み書きの権限を付けます。コマンドが表示するリンクを開くと、名前、持ち主、権限、90日の期限が入力済みになります。リポジトリだけは、GitHubの仕組みで入力済みにできません。**Repository access**で**Only select repositories**を選び、対象リポジトリを選んでください。
+  - Claude: 別の端末で`claude setup-token`を実行すると表示されるトークンです。`sk-ant-oat`で始まります。どのリポジトリでも同じものを使うので、聞くのは最初の1回だけです。
+- **検証コマンド。** リポジトリのテストなど、Workerの変更を確かめるコマンドです。空のままにして、後で設定ファイルに書くこともできます。
+- **設定ファイル。** ほかの許可者を書き加えるまでは、GitHubのトークンのアカウントが許可したIssueだけを扱います。
+- **ラベル。** `agent:ready`、`priority:high`、`priority:low`、`agent:chat`、`needs:user`のうち、リポジトリにないものを作ります。最後の2つは、チャットのセッションのエージェントが、[誰が何をしているか](rules.md#誰が何をしているか)のとおりに使います。
 
-## 3. 設定を書く
+続けて`check`を行い、次に始まるタスクを表示して、サービスを起動します。ここからは、`agent:ready`の付いたIssueが始まります。確かめて問題があれば、サービスは起動しません。示されたものを直して、同じコマンドをもう一度実行してください。すでにあるファイルとラベルは残し、足りないものだけを作ります。
 
-`~/.config/agent-dispatcher/<名前>.toml`を作ります。必ず要るのは、最初の2行だけです。
+設定の名前は、リポジトリの名前になります。別の名前にするときは、`agent-dispatcher --config <名前> add owner/name`とします。
+
+**トークンの作り直し:** 期限が切れる前に、`~/.config/agent-dispatcher/`にある古いトークンのファイルを消して、同じコマンドを実行します。ファイルは、設定で別のものを指定していなければ、`claude-token`と`github-token-<名前>`です。その後、手順3のとおりにサービスを起動し直します。動いているサービスは、古いGitHubのトークンを使い続けるためです。
+
+## 3. 設定を変える
+
+設定は`~/.config/agent-dispatcher/<名前>.toml`にあります。たとえば、次のように書きます。
 
 ```toml
 repository = "owner/name"
 approvers = ["your-github-account"]
+github_token_file = "~/.config/agent-dispatcher/github-token-name"
 
 [limits]
 workers = 2
@@ -80,31 +84,18 @@ not_run = "skipped="
 
 `[[verify]]`のコマンドが失敗すると、同じコミットに対して1回だけやり直します。それで通ったときは、PRの先頭に示します。
 
-対象リポジトリに、ラベルを作ります。
+すべての設定は、[設定](interfaces/configuration.md)にあります。変更は、サービスを起動し直すと効きます。初めの2つのコマンドは、GitHubを変えません。
 
 ```sh
-gh label create "agent:ready" --repo owner/name --color 0E8A16 --description "Approved for the Agent Dispatcher"
-gh label create "priority:high" --repo owner/name
-gh label create "priority:low" --repo owner/name
-gh label create "agent:chat" --repo owner/name --color 1D76DB --description "An agent in a chat session works on it"
-gh label create "needs:user" --repo owner/name --color D93F0B --description "Waits for an answer of the user"
-```
-
-最後の2つは、チャットのセッションのエージェントが、[誰が何をしているか](rules.md#誰が何をしているか)のとおりに使います。Dispatcherは、`agent:chat`の付いたIssueを始めません。`needs:user`は読みません。
-
-すべての設定は、[設定](interfaces/configuration.md)にあります。書いたら試します。どちらのコマンドも、GitHubを変えません。
-
-```sh
-~/.local/bin/agent-dispatcher check
-~/.local/bin/agent-dispatcher plan
+~/.local/bin/agent-dispatcher --config <名前> check
+~/.local/bin/agent-dispatcher --config <名前> plan
+systemctl --user restart agent-dispatcher@<名前>
 ```
 
 ## 4. 動かし続ける
 
 ```sh
 sudo loginctl enable-linger "$USER"
-systemctl --user daemon-reload
-systemctl --user enable --now agent-dispatcher@<名前>
 ```
 
 `enable-linger`は、ログアウトした後もサービスを続けるための設定です。記録は`journalctl --user -u agent-dispatcher@<名前>`で読めます。
