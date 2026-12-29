@@ -187,6 +187,7 @@ Only the newest release gets fixes. [SECURITY.md](../SECURITY.md) says how to re
 - [Dependabot](../.github/dependabot.yml) proposes updates of dependencies and GitHub Actions once a month, in groups. Nothing is merged without a person. If a check fails, leave out only the part that causes it.
 - An update that fixes a known vulnerability comes at once. Look at it first.
 - Dependabot does not see the versions that are fixed by hand: `srt` in `docs/install.md` and the CI, and the oldest Claude Code in `agent_dispatcher/worker.py`. The isolation depends on both, so run all tests of F06 when you raise them.
+- `--before` in the command that installs `srt` fixes the versions of what `srt` needs, too. The date is in `agent_dispatcher/add.py`, `docs/install.md`, `docs/ja/install.md`, and the CI, and a test compares them. Raise it together with `srt`, and at once when a vulnerability of one of them concerns the isolation. Nothing reports that by itself, so look at it in the monthly inspection. Choose a day that is over, so that no version can still be added.
 - Support one version of a large base, such as Ubuntu or Python, at a time. Raise it in a change of its own, with an issue: read its migration guide, run every test, and record the decision.
 
 ## 7. Monthly inspection
