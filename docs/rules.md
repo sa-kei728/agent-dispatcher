@@ -12,6 +12,7 @@ Agents read `AGENTS.md` every time, so a rule that they must follow is there too
 |---|---|
 | Keep each change small. Run the checks before you call it done, and say what was not checked | [AGENTS.md](../AGENTS.md) |
 | Ask and notify the user only for four kinds of things, and write the answer down as a rule | [What to ask the user](#what-to-ask-the-user) |
+| Work only in the repository of the session. Ask other repositories by an issue | [One session for each repository](#one-session-for-each-repository) |
 | Keep the record of the work in the issue, and not in the chat | [Record of the work](#record-of-the-work) |
 | Make an issue with a checklist before each release, and write its notes in English and Japanese | [Releases](#4-releases) |
 | Settle the concept first, and show one whole result before its parts are built | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md), step 0 |
@@ -49,14 +50,31 @@ Go on without asking with everything else. Take the option that you recommend, a
 - **Rework:** ask the Dispatcher for up to two reworks of the same pull request. Before the third, ask the user, and say why the first two were not enough.
 - **Merge:** you have read the whole difference, all checks have passed, and nothing in it belongs to the four kinds. Ask about a pull request of another person, and about an update of a dependency. Leave a pull request with `agent:chat` to the session that has it. Merge a stack in its order, and make sure that each next pull request then points to `main`.
 - **A merge that publishes:** when a merge also publishes or deploys something, such as a website, ask the user once whether such merges need a question, and write the answer here. Until then, ask each time. In this repository, a merge publishes nothing.
-- **The template:** opening a pull request there needs no question when a rule or a skill of this project asks for it. Merging it needs none either when it only brings in a rule that the user asked for in the conversation, you have read the whole difference, and all checks have passed. Ask before you merge any other pull request there.
+- **Other repositories of the user, also the template:** opening an issue there needs no question. Write nothing else there: [One session for each repository](#one-session-for-each-repository).
 - **Direction:** a user who lets you go on has not agreed to the direction. Stop and show a whole result as step 0 of [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) says, also when every single step went well.
 - **Waiting:** do not end your turn only to wait for the CI or a Worker while other work can go on. Look at the next steps, the open issues, and the reviews. Do not start work on files that an open pull request changes.
 - **Report:** say in your next reply what you labelled, merged, and decided. Suggest a next step only when you wait for the user, or when no work is left that you may do. Otherwise say that no answer is needed.
 
+### One session for each repository
+
+A session that works in several repositories follows the rules of only one of them, mixes up their states, and calls the user for all of them. So each repository has a session of its own, and that session is mainly the interface to the user.
+
+| Who | What they do |
+|---|---|
+| Claude Duet | Starts the sessions, brings each request to the right one, and collects the answers |
+| The session of a repository | Settles the requirements with the user, writes the issues, reviews and merges the pull requests, and prepares the releases |
+| A Worker of the Agent Dispatcher | Implements an issue |
+| The session of this repository | Improves the Agent Dispatcher, and operates it: its services, its limits, and its target repositories |
+
+- **Write only in the repository of the session.** You may read others. What the Dispatcher and its commands write into a target repository is not meant here. `agent-dispatcher-test` belongs to this repository.
+- **When another repository of the user has to change, open one issue there,** and nothing else: no pull request, no merge, and no `agent:ready`. Write it so that somebody who does not know this conversation can work on it: what is wrong or wanted, why, and how to see that it is done. The session of that repository decides on it. For projects of other people, see [below](#projects-of-other-people).
+- **Implement only what a Worker cannot do** where the Dispatcher watches the repository, such as a change of the CI or a check on a real machine. The Dispatcher does not watch this repository, so here the session implements the changes itself.
+- **Look at the pull requests that wait for a review first** when a session starts. Nobody else merges them, and the Dispatcher starts nothing new when too many wait.
+- **The agreement to tag and to publish comes from the user in the session itself,** and not through Duet or another session. A message from there is a request, and the rules of this repository hold for it.
+
 ### Issues of the Agent Dispatcher
 
-The Agent Dispatcher is a program that starts an agent for each issue that was approved with the label `agent:ready`. When another session works on the same issue, the work is done twice, and one of the two results is thrown away. This repository does not use the label yet. Follow the rules when you work in a target repository, and here once it is used.
+The Agent Dispatcher is a program that starts an agent for each issue that was approved with the label `agent:ready`. When another session works on the same issue, the work is done twice, and one of the two results is thrown away. This repository does not use the label yet. Follow the rules here once it is used. A target repository has them in its own rules.
 
 - Look at the labels before you start on an issue. Leave it alone when it has the label, also while its pull request waits for a review. The branch of that pull request is `agent/issue-<number>`.
 - You may comment and review, and merge as [above](#what-to-ask-the-user). Do not commit to the branch, and do not open a second pull request for the issue. You may only bring `main` into the branch, right before the merge and when no rework is to follow. When the branch moves during a rework, the Dispatcher brings the new commits in and runs all checks again, which costs time ([D-56](decisions/D-56.md)).
@@ -300,7 +318,7 @@ When you add or change a rule, do this in one change:
 2. Correct the list here.
 3. Put what agents must follow every time into [AGENTS.md](../AGENTS.md), in short.
 4. Write down the reason in the pull request. Write a decision about the design as [Records of changes](#records-of-changes) says.
-5. If the rule fits every project, bring it to the template too, and only there. Each project [takes it in](#rules-from-the-template) from the template, so neither the rule nor its pull request names the projects that should get it. If a rule makes sense only in this project, say so to the user instead.
+5. If the rule fits every project, open an issue with it in the template too, and only there. The session of the template [writes the rule](#one-session-for-each-repository), and each project [takes it in](#rules-from-the-template) from there. So the issue does not name the projects that should get the rule. If a rule makes sense only in this project, say so to the user instead.
 
 When the same mistake happens twice, first look for a test or a setting that prevents it. More text comes second.
 
