@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -17,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fake_github import REPOSITORY, TOKEN, FakeGitHub  # noqa: E402
 
-from agent_dispatcher import cli  # noqa: E402
+from agent_dispatcher import cli, config  # noqa: E402
+from agent_dispatcher.shared import Shared, Told  # noqa: E402
 from agent_dispatcher.store import Store  # noqa: E402
 
 CONFIG = f"""
@@ -62,6 +64,19 @@ class CommandTest(unittest.TestCase):
         store = Store(self.state / "state.db")
         self.addCleanup(store.close)
         return store
+
+    def shared(self, name: str = "target") -> Shared:
+        """Return the shared record, as the Dispatcher with this configuration uses it."""
+        loaded = config.load(self.folder / f"{name}.toml")
+        store = Store(loaded.state_dir / "state.db")
+        self.addCleanup(store.close)
+        return Shared(loaded, store)
+
+    def tell(self, window: str, percent: float, resets_at: float, at: datetime | None = None, name: str = "target") -> None:
+        """Record a usage, like a Dispatcher at the end of a Worker."""
+        shared = self.shared(name)
+        shared.keep([Told(window, {"percent": percent, "resets_at": resets_at}, (at or datetime.now(UTC)).isoformat())])
+        shared.send()
 
     def plan(self):
         """Return (numbers that start, {number: reason})."""

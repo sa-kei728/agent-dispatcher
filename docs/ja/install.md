@@ -123,7 +123,7 @@ PCがスリープしている間は、何も動きません。
 | ログを読む | `agent-dispatcher logs <番号>` |
 | 1つのタスクを止める | `agent-dispatcher cancel <番号>` |
 | 新しいタスクを始めず、後で再開する | `agent-dispatcher pause`、`agent-dispatcher resume` |
-| Claudeのプランを変えた後に、前の使用割合を忘れさせる | `agent-dispatcher resume`(一時停止中なら2回) |
+| Claudeのプランを変えた後に、前の使用割合を忘れさせる | `agent-dispatcher resume`(一時停止中なら2回)。同じClaudeのトークンを使うリポジトリには、1回で効く |
 | 動いているタスクの後で、Dispatcherを終える | `agent-dispatcher stop` |
 
 ## 消す

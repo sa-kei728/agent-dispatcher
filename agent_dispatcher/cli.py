@@ -15,8 +15,9 @@ from agent_dispatcher import github as remote
 from agent_dispatcher.add import AddError, prepare, start_service
 from agent_dispatcher.github import GitHubError
 from agent_dispatcher.loop import Dispatcher, Lock, say
+from agent_dispatcher.shared import STOP, WINDOWS, Known, Shared
 from agent_dispatcher.store import Store, StoreError
-from agent_dispatcher.tasks import CHAT, READY, make_plan
+from agent_dispatcher.tasks import CHAT, READY, Plan, make_plan
 from agent_dispatcher.worker import PROGRAMS, Check, IsolationError, Workers, program, read_events, version
 from agent_dispatcher.workspace import Workspaces
 
@@ -44,7 +45,26 @@ def show_json(answer):
 # plan
 
 
-def show_plan(plan):
+def local_time(value: float | str) -> str:
+    at = datetime.fromisoformat(value) if isinstance(value, str) else datetime.fromtimestamp(value)
+    return f"{at.astimezone():%m-%d %H:%M}"
+
+
+def show_known(known: Known) -> None:
+    """Print what all Dispatchers with the same token know about the limits of Claude."""
+
+    def source(entry: dict[str, Any]) -> str:
+        return f"{local_time(entry['recorded_at'])}に{entry['recorded_by']}が記録"
+
+    for name, used in known.usage.items():
+        print(f"  Claudeの{name}: {used['percent']:.0f}%({local_time(used['resets_at'])}に解除、{source(used)})")
+    if known.hold:
+        print(f"  新しい起動を止めている理由: {known.hold['reason']}({source(known.hold)})。直ったら`resume`する")
+    if known.problem:
+        print(f"  新しい起動を止めている理由: {known.problem}")
+
+
+def show_plan(plan: Plan, known: Known) -> None:
     print("次に始めるタスク" if plan.start else "いま始めるタスクはありません")
     for place, issue in enumerate(plan.start, 1):
         print(f"  {place}. #{issue.number} {issue.title}")
@@ -56,18 +76,18 @@ def show_plan(plan):
         print("始めないタスク")
         for issue, reason in plan.refused:
             print(f"  #{issue.number} {issue.title}\n      {reason}")
+    show_known(known)
 
 
-def current_plan(config):
+def current_plan(config: configuration.Config) -> tuple[Plan, Known]:
     with opened(config, read_only=True) as store:
-        return make_plan(
-            connect(config).snapshot(), store.records(), config, datetime.now(UTC),
-            store.start_times(), store.fact("usage", {}), store.fact("paused", False), store.fact("hold"),
-        )  # fmt: skip
+        snapshot, known = connect(config).snapshot(), Shared(config, store).known()
+        plan = make_plan(snapshot, store.records(), config, datetime.now(UTC), store.start_times(), known, store.fact("paused", False))
+        return plan, known
 
 
 def plan_command(config, args):
-    plan = current_plan(config)
+    plan, known = current_plan(config)
     if args.json:
 
         def brief(issue):
@@ -77,10 +97,10 @@ def plan_command(config, args):
             "start": [brief(issue) for issue in plan.start],
             "waiting": [brief(issue) for issue in plan.waiting],
             "refused": [brief(issue) | {"reason": reason} for issue, reason in plan.refused],
-            "hold": plan.hold,
+            "hold": plan.hold, "usage": known.usage, "stop": known.hold, "shared_problem": known.problem,
         })  # fmt: skip
     else:
-        show_plan(plan)
+        show_plan(plan, known)
     return 0
 
 
@@ -172,7 +192,7 @@ def add_command(config: None, args: argparse.Namespace) -> int:
     if check_command(made, args):
         print("サービスは起動していません。NGを直してから、同じコマンドをもう一度実行してください")
         return 1
-    show_plan(current_plan(made))
+    show_plan(*current_plan(made))
     start_service(name)
     return 0
 
@@ -218,11 +238,11 @@ def stop_command(config, args):
 
 def pause_command(config, args):
     with opened(config) as store:
-        if args.command == "resume" and not store.fact("paused", False):
-            store.set_fact("usage", {})  # may be of an earlier plan, and only a new Worker can tell (F06-10)
-        store.set_fact("paused", args.command == "pause")
         if args.command == "resume":
-            store.set_fact("hold", None)  # the limit or the login of Claude, which the developer has looked at
+            # The developer has looked at the limit or the login of Claude. The usage may be of an earlier plan, and only a new
+            # Worker can tell (F06-10). First of all, because nothing may change when the shared file is not usable.
+            Shared(config, store).forget([STOP] if store.fact("paused", False) else [STOP, *WINDOWS])
+        store.set_fact("paused", args.command == "pause")
     print("新しいタスクの開始を止めました" if args.command == "pause" else "新しいタスクの開始を再開しました")
     return 0
 
@@ -285,15 +305,11 @@ def shown(value, pattern):
     return "不明" if value is None else pattern.format(value)
 
 
-def show_summary(answer: dict[str, Any]) -> None:
+def show_summary(answer: dict[str, Any], known: Known) -> None:
     """Print what `status` tells about the Dispatcher as a whole."""
     paused = "(一時停止中)" if answer["paused"] else ""
     print(f"{answer['repository']}: {'動いています' if answer['running'] else '動いていません'}{paused}")
-    for name, used in answer["usage"].items():
-        until = datetime.fromtimestamp(used["resets_at"]).astimezone()
-        print(f"  Claudeの{name}: {used['percent']:.0f}%({until:%m-%d %H:%M}に解除)")
-    if answer["hold"]:
-        print(f"  新しい起動を止めている理由: {answer['hold']['reason']}。直ったら`resume`する")
+    show_known(known)
     if answer["chat"]:
         print(f"  {CHAT}が付いている(新しく始めない。動いているものは続ける): {'、'.join(f'#{number}' for number in answer['chat'])}")
 
@@ -304,16 +320,16 @@ def status_command(config, args):
         if args.number is not None and args.number not in records:
             raise StoreError(f"#{args.number}の記録はありません")
         chosen = [record for number, record in sorted(records.items()) if args.number in (None, number)]
-        hold = store.fact("hold")
+        known = Shared(config, store).known()
         answer = {
             "repository": config.repository, "running": is_running(config), "paused": store.fact("paused", False),
-            "usage": store.fact("usage", {}), "hold": hold, "chat": store.fact("chat", []),
+            "usage": known.usage, "hold": known.hold, "shared_problem": known.problem, "chat": store.fact("chat", []),
             "tasks": [describe_task(config, record, store.results(record.issue)) for record in chosen],
         }  # fmt: skip
     if args.json:
         show_json(answer)
         return 0
-    show_summary(answer)
+    show_summary(answer, known)
     for task in answer["tasks"]:
         minutes = shown(task["elapsed"] and task["elapsed"] / 60, "{:.0f}分")
         print(f"#{task['number']} {task['title']}\n  {task['state']}、経過{minutes}、PR: {task['pull'] or 'なし'}")

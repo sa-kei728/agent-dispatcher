@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from agent_dispatcher.config import ConfigError
 from agent_dispatcher.github import GitHubError
 from agent_dispatcher.publish import Publisher, wait
+from agent_dispatcher.shared import STOP, Shared, Told
 from agent_dispatcher.store import Kind, State
 from agent_dispatcher.tasks import CHAT, READY, branch_name, make_plan
 from agent_dispatcher.worker import AGAIN, GO_ON, MOVED, NEWS, PROMPT, REVIEW, TIME, IsolationError, Outcome, times
@@ -63,6 +64,7 @@ class Dispatcher:
         self.config, self.store, self.github = config, store, github
         self.workspaces, self.workers = workspaces, workers
         self.publisher = Publisher(config, store, github, workspaces, workers)
+        self.shared, self.problem = Shared(config, store), None
 
     def write_input(self, issue, record, comments, snapshot, session, moved):
         """Write the files for a Worker, and return nothing. The Worker can only read them."""
@@ -123,19 +125,20 @@ class Dispatcher:
             state, wake_at, attempts = State.RUNNING, wait(record.attempts), record.attempts + 1
         elif kind is Kind.LIMIT:
             wake_at = datetime.fromtimestamp(outcome.until, UTC) if outcome.until else now
+        told = [*outcome.usage]
         if kind in (Kind.LIMIT, Kind.AUTH):
-            self.store.set_fact("hold", {"reason": kind.label, "until": outcome.until})
-        if outcome.usage:
-            self.store.set_fact("usage", self.store.fact("usage", {}) | outcome.usage)
+            told.append(Told(STOP, {"reason": kind.label, "until": outcome.until}, outcome.at or now.isoformat()))
+        self.shared.keep(told)
         self.store.finish(run, now, outcome.result, state or kind.state, kind, reason, wake_at, attempts)
 
     def collect(self):
         """Go on with everything that does not need GitHub. Return whether a task changed its state."""
         before = self.states()
-        for run in self.store.open_runs():
-            outcome = self.workers.poll(run)
-            if outcome:
-                self.finish(run, outcome)
+        ended = [(run, outcome) for run in self.store.open_runs() if (outcome := self.workers.poll(run))]
+        for run, outcome in ended:
+            self.finish(run, outcome)
+        if ended:
+            self.shared.send()  # now, because the next steps can take long
         for record in self.store.records().values():
             if record.state is State.VERIFYING:
                 self.guarded(record, self.publisher.verify, record)
@@ -184,6 +187,7 @@ class Dispatcher:
     def round(self):
         """Do everything once. Without a complete answer from GitHub, nothing new starts."""
         self.collect()
+        self.shared.send()  # what an earlier round could not write
         before = self.states()
         try:
             snapshot = self.github.snapshot()
@@ -201,8 +205,12 @@ class Dispatcher:
         self.report(before)
 
     def start_new(self, snapshot):
+        known = self.shared.known()
+        if known.problem != self.problem:
+            self.problem = known.problem
+            say(known.problem or "利用枠の共有の記録を、また使えるようになりました")
         plan = make_plan(snapshot, self.store.records(), self.config, datetime.now(UTC), self.store.start_times(),
-                         self.store.fact("usage", {}), self.store.fact("paused", False), self.store.fact("hold"))  # fmt: skip
+                         known, self.store.fact("paused", False))  # fmt: skip
         for issue, kind, text in plan.blocked:
             self.store.refuse(issue.number, issue.title, issue.approval.at, kind, text)
         for issue in plan.start:

@@ -47,10 +47,12 @@ The configuration and the tokens are in `~/.config/agent-dispatcher`, as [Config
 | `<owner>--<repository>/input/<number>` | What a Worker gets: the [files](worker.md#files) and the settings of its sandbox |
 | `<owner>--<repository>/work/<number>` | Work folder of a task. `repo` in it is the clone with the changes |
 | `<owner>--<repository>/logs/<number>/<run>` | [Logs](#logs) of one run |
+| `shared.db` | Usage and stops of Claude, in SQLite, for all Dispatchers, separated by the path of their `claude_token_file`. It holds no token. Read it with `status --json`, and not directly |
 | `s/<id>` | Sockets of the sandbox |
 
 - The work folder goes away when the pull request is merged or closed, and with `discard`. The logs stay until you delete them.
 - `state.db` has the format 2. A Dispatcher that knows another format ends with the exit code 1, and changes nothing.
+- `shared.db` has the format 1. A Dispatcher that knows another format, or cannot read the file within 5 seconds, starts no new Worker. The running ones go on. `status` and `plan` show the reason and the repair, and it goes on by itself after the repair.
 
 ### Logs
 

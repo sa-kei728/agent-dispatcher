@@ -24,7 +24,7 @@ Only `add` asks questions, so it needs a terminal. All others work without one.
 | `run [--once]` | Runs the Dispatcher until `stop`. The service calls it. `--once` looks once and ends, and the Workers that it started go on |
 | `stop [--now]` | Tells the Dispatcher to start nothing new, and to end after the running Workers. `--now` stops the Workers too. The command does not wait for the end |
 | `pause` | Starts no new tasks until `resume`, also after a restart. Running Workers go on |
-| `resume` | Ends the pause, and the stop after a usage limit or a failed login of Claude. When there was no pause, it also forgets the stored usage of Claude |
+| `resume` | Ends the pause, and the stop after a usage limit or a failed login of Claude. When there was no pause, it also forgets the stored usage of Claude. The stop and the usage are forgotten for all Dispatchers with the same `claude_token_file`, but the pause ends only for this one. When it cannot write the [shared record](service.md#files-of-the-dispatcher), it changes nothing and ends with the code 1 |
 | `status [number] [--json]` | Shows all tasks, or one task with its reason, the next step, and its runs |
 | `logs <number> [--follow]` | Prints the logs of all runs of a task. `--follow` prints only the Worker of the last run, until it ends |
 | `cancel <number>` | Stops the Worker of a task. Its work folder stays |
@@ -64,6 +64,9 @@ A name such as `tasks[].number` means the field `number` of each entry of the li
 | `refused[].title` | text | Title of the issue |
 | `refused[].reason` | text | Why it does not start, for a person |
 | `hold` | text or `null` | Why there is no place, for a person |
+| `usage` | object | The same as `usage` of [`status --json`](#status---json) |
+| `stop` | object or `null` | The same as `hold` of [`status --json`](#status---json) |
+| `shared_problem` | text or `null` | The same as `shared_problem` of [`status --json`](#status---json) |
 
 ### `status --json`
 
@@ -72,12 +75,17 @@ A name such as `tasks[].number` means the field `number` of each entry of the li
 | `repository` | text | The target repository, as `owner/name` |
 | `running` | true or false | Whether the Dispatcher runs |
 | `paused` | true or false | Whether `pause` is in force |
-| `usage` | object | The last known usage of Claude. The names are `5時間枠` (5 hours) and `週の枠` (week). Empty until a Worker has told it |
+| `usage` | object | The last known usage of Claude, from all Dispatchers with the same token file of Claude. The names are `5時間枠` (5 hours) and `週の枠` (week). Empty until a Worker has told it |
 | `usage.<name>.percent` | number | Used part of the limit, in percent |
 | `usage.<name>.resets_at` | integer | When the limit starts again, as Unix time in seconds |
-| `hold` | object or `null` | Why nothing new starts after a usage limit or a failed login of Claude. It can still be there after its end |
+| `usage.<name>.recorded_at` | text | When Claude Code told the value |
+| `usage.<name>.recorded_by` | text | The target repository of the Dispatcher that recorded it, as `owner/name` |
+| `hold` | object or `null` | Why nothing new starts after a usage limit or a failed login of Claude, in any Dispatcher with the same token file of Claude. It can still be there after its end |
 | `hold.reason` | text | A name from the table of [reasons](#states-and-reasons) |
 | `hold.until` | integer or `null` | When it ends, as Unix time in seconds. `null` means that it needs `resume` |
+| `hold.recorded_at` | text | When Claude Code told it |
+| `hold.recorded_by` | text | The target repository of the Dispatcher that recorded it, as `owner/name` |
+| `shared_problem` | text or `null` | Why the [shared record](service.md#files-of-the-dispatcher) of `usage` and `hold` is not usable, where it is, and how to repair it, for a person. Until then nothing new starts |
 | `chat` | list | Numbers of the approved issues that had the label `agent:chat` at the last check. Nothing new starts for them |
 | `tasks` | list | The tasks with a record, by number. With `status <number>` only that one |
 | `tasks[].number` | integer | Number of the issue |

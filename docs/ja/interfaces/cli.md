@@ -24,7 +24,7 @@ agent-dispatcher [--config <名前>] <コマンド>
 | `run [--once]` | `stop`するまで、Dispatcherを動かす。サービスがこれを呼ぶ。`--once`は、確認を1回だけ行って終わる。起動したWorkerは、その後も動き続ける |
 | `stop [--now]` | 新しいタスクを始めず、動いているWorkerの後で終わるように伝える。`--now`は、Workerも止める。コマンドは、終わるのを待たない |
 | `pause` | `resume`するまで、新しいタスクを始めない。再起動しても続く。動いているWorkerは続ける |
-| `resume` | 一時停止と、Claudeの利用制限か認証エラーによる停止を解く。一時停止していなければ、記録したClaudeの使用割合も忘れる |
+| `resume` | 一時停止と、Claudeの利用制限か認証エラーによる停止を解く。一時停止していなければ、記録したClaudeの使用割合も忘れる。停止と使用割合は、同じ`claude_token_file`を使うすべてのDispatcherで忘れる。一時停止を解くのは、このDispatcherだけ。[共有の記録](service.md#dispatcherのファイル)に書けなければ、何も変えずに、コード1で終わる |
 | `status [番号] [--json]` | すべてのタスクか、1つのタスクの理由、次にできること、実行の記録を表示する |
 | `logs <番号> [--follow]` | タスクのすべての実行のログを表示する。`--follow`は、最後の実行のWorkerだけを、終わるまで表示する |
 | `cancel <番号>` | タスクのWorkerを止める。作業領域は残る |
@@ -64,6 +64,9 @@ agent-dispatcher [--config <名前>] <コマンド>
 | `refused[].title` | 文字列 | Issueの題名 |
 | `refused[].reason` | 文字列 | 始まらない理由。人が読むもの |
 | `hold` | 文字列か`null` | 空きがない理由。人が読むもの |
+| `usage` | オブジェクト | [`status --json`](#status---json)の`usage`と同じ |
+| `stop` | オブジェクトか`null` | [`status --json`](#status---json)の`hold`と同じ |
+| `shared_problem` | 文字列か`null` | [`status --json`](#status---json)の`shared_problem`と同じ |
 
 ### `status --json`
 
@@ -72,12 +75,17 @@ agent-dispatcher [--config <名前>] <コマンド>
 | `repository` | 文字列 | 対象リポジトリ。`所有者/名前` |
 | `running` | 真偽 | Dispatcherが動いているか |
 | `paused` | 真偽 | `pause`が効いているか |
-| `usage` | オブジェクト | 最後に分かった、Claudeの使用割合。名前は`5時間枠`と`週の枠`。Workerが伝えるまでは空 |
+| `usage` | オブジェクト | Claudeのトークンのファイルが同じ、すべてのDispatcherの中で、最後に分かった、Claudeの使用割合。名前は`5時間枠`と`週の枠`。Workerが伝えるまでは空 |
 | `usage.<名前>.percent` | 数 | 使った割合(%) |
 | `usage.<名前>.resets_at` | 整数 | 枠が戻る時刻。Unix時刻(秒) |
-| `hold` | オブジェクトか`null` | Claudeの利用制限か認証エラーで、新しいタスクが始まらない理由。終わった後も残ることがある |
+| `usage.<名前>.recorded_at` | 文字列 | Claude Codeが値を伝えた時刻 |
+| `usage.<名前>.recorded_by` | 文字列 | 記録したDispatcherの対象リポジトリ。`所有者/名前` |
+| `hold` | オブジェクトか`null` | Claudeのトークンのファイルが同じDispatcherのどれかで起きた、Claudeの利用制限か認証エラーで、新しいタスクが始まらない理由。終わった後も残ることがある |
 | `hold.reason` | 文字列 | [理由の区分](#状態と理由の区分)の名前 |
 | `hold.until` | 整数か`null` | 終わる時刻。Unix時刻(秒)。`null`なら、`resume`が要る |
+| `hold.recorded_at` | 文字列 | Claude Codeが伝えた時刻 |
+| `hold.recorded_by` | 文字列 | 記録したDispatcherの対象リポジトリ。`所有者/名前` |
+| `shared_problem` | 文字列か`null` | `usage`と`hold`の[共有の記録](service.md#dispatcherのファイル)を使えない理由、その場所、直し方。人が読むもの。直るまで、新しいタスクは始まらない |
 | `chat` | 一覧 | 最後の確認で`agent:chat`が付いていた、許可されたIssueの番号。新しくは始めない |
 | `tasks` | 一覧 | 記録のあるタスク。番号の順。`status <番号>`なら、その1つだけ |
 | `tasks[].number` | 整数 | Issueの番号 |

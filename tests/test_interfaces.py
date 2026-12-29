@@ -16,6 +16,7 @@ from agent_dispatcher import cli
 from agent_dispatcher import config as configuration
 from agent_dispatcher.github import API, MARK
 from agent_dispatcher.publish import BEGIN, BODY, END, FOLLOW_UPS, comment_body, pull_section
+from agent_dispatcher.shared import FORMAT
 from agent_dispatcher.store import NOTICED, SCHEMA_VERSION, Kind, Record, State
 from agent_dispatcher.tasks import CHAT, PRIORITIES, READY, branch_name
 from agent_dispatcher.worker import NEWS, REPORT_SCHEMA, TOKEN, Workers
@@ -202,7 +203,8 @@ class InterfacesTest(CommandTest):
         for language in FOLDERS:
             with self.subTest(language):
                 self.assertIn(f"`{unit}`", read(language, "service"))
-                self.assertEqual(re.findall(r"`state\.db`(?: has the format |の形式は)(\d+)", read(language, "service")), [str(SCHEMA_VERSION)])
+                for file, version in (("state", SCHEMA_VERSION), ("shared", FORMAT)):
+                    self.assertEqual(re.findall(rf"`{file}\.db`(?: has the format |の形式は)(\d+)", read(language, "service")), [str(version)])
 
     # worker.md
 
