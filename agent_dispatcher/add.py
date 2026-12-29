@@ -84,7 +84,11 @@ class Target:
         github = self.config.github_token_file if self.config else folder / f"github-token-{self.name}"
         claude = self.config.claude_token_file if self.config else folder / "claude-token"
         owner, name = self.repository.split("/")
-        form = {"name": f"agent-dispatcher {name}"[:TOKEN_NAME_LENGTH], "target_name": owner, "expires_in": TOKEN_DAYS} | PERMISSIONS
+        form = {
+            "name": f"agent-dispatcher {name}"[:TOKEN_NAME_LENGTH],
+            "target_name": owner,
+            "expires_in": TOKEN_DAYS,
+        } | PERMISSIONS
         return (
             Token("GitHubのトークン", github,
                   f"{TOKEN_FORM}{urlencode(form)} を開き、Repository accessでOnly select repositoriesを選んで、{self.repository}だけを選ぶ"),
@@ -127,7 +131,9 @@ def locate(repository: str, name: str | None) -> Target:
     if not re.fullmatch(NAME, name):
         raise ConfigError(f"{name}: 設定の名前に使えません。--config <名前> を、addの前に付けてください")
     if name in known:
-        raise ConfigError(f"{name}は、{known[name].repository}の設定の名前です。--config <別の名前> を、addの前に付けてください")
+        raise ConfigError(
+            f"{name}は、{known[name].repository}の設定の名前です。--config <別の名前> を、addの前に付けてください"
+        )
     return Target(repository, name, folder / f"{name}.toml", None)
 
 
@@ -136,13 +142,19 @@ def get_tokens(target: Target) -> tuple[dict[Token, str], list[Token]]:
     new = [token for token in target.tokens if not token.path.exists()]
     if new and not sys.stdin.isatty():
         raise ConfigError("\n".join(token.missing for token in new))
-    return {token: token.ask() if token in new else configuration.read_token(token.path) for token in target.tokens}, new
+    return {
+        token: token.ask() if token in new else configuration.read_token(token.path) for token in target.tokens
+    }, new
 
 
 def write_config(target: Target, approver: str) -> str:
     """Return the text of a new configuration. What it leaves out has its default."""
     command = answer(input, "検証コマンド。Workerの変更を確かめるもの(空なら、後で設定ファイルに書く): ")
-    values = {"repository": target.repository, "approvers": [approver], "github_token_file": str(CONFIG_DIR / target.tokens[0].path.name)}
+    values = {
+        "repository": target.repository,
+        "approvers": [approver],
+        "github_token_file": str(CONFIG_DIR / target.tokens[0].path.name),
+    }
     lines = [f"{name} = {json.dumps(value, ensure_ascii=False)}" for name, value in values.items()]
     if command:
         lines += ["", "[[verify]]", 'name = "tests"', f"command = {json.dumps(command, ensure_ascii=False)}"]
@@ -160,7 +172,9 @@ def confirm(target: Target, approver: str | None, new: list[Token], labels: list
     print("作るもの" if files else "作るものはありません。足りないものはすべてあります")
     for line in files:
         print(f"  {line}")
-    print(f"確かめた後に起動するもの\n  サービス{service(target.name)}。{READY}の付いたIssueを始めます\nすでにあるファイルとラベルは変えません")
+    print(
+        f"確かめた後に起動するもの\n  サービス{service(target.name)}。{READY}の付いたIssueを始めます\nすでにあるファイルとラベルは変えません"
+    )
     if not sys.stdin.isatty():
         raise AddError("端末がないので、進めてよいかを聞けません。何も変えていません")
     if answer(input, "進めますか? [y/N]: ").lower() not in ("y", "yes"):

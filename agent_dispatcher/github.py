@@ -105,8 +105,12 @@ query($owner: String!, $name: String!, $after: String) {
 VIEWER = "query { viewer { login } }"
 
 # These are all writes of this program. None of them merges, approves, or puts a label on an issue.
-CREATE_PULL = "mutation($input: CreatePullRequestInput!) { createPullRequest(input: $input) { pullRequest { number } } }"
-UPDATE_PULL = "mutation($input: UpdatePullRequestInput!) { updatePullRequest(input: $input) { pullRequest { number } } }"
+CREATE_PULL = (
+    "mutation($input: CreatePullRequestInput!) { createPullRequest(input: $input) { pullRequest { number } } }"
+)
+UPDATE_PULL = (
+    "mutation($input: UpdatePullRequestInput!) { updatePullRequest(input: $input) { pullRequest { number } } }"
+)
 ADD_COMMENT = "mutation($input: AddCommentInput!) { addComment(input: $input) { subject { id } } }"
 CREATE_ISSUE = "mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { number } } }"
 CREATE_LABEL = "mutation($input: CreateLabelInput!) { createLabel(input: $input) { label { name } } }"  # only for `add`
@@ -195,7 +199,9 @@ def sort_comments(found, approvers):
         if not people <= set(approvers):
             others += 1
             continue
-        author = "Dispatcher" if MARK in comment["body"] and comment.get("viewerDidAuthor") else login(comment["author"])
+        author = (
+            "Dispatcher" if MARK in comment["body"] and comment.get("viewerDidAuthor") else login(comment["author"])
+        )
         texts.append(f"{author}({comment['createdAt']}){' ' if place else ''}{place}:\n\n{comment['body']}")
     return Comments(tuple(texts), others)
 
@@ -215,7 +221,11 @@ class GitHub:
             with self.opener.open(request, timeout=TIMEOUT) as response:
                 answer = json.load(response)
         except urllib.error.HTTPError as error:
-            limited = error.code == 429 or error.headers.get("retry-after") or error.headers.get("x-ratelimit-remaining") == "0"
+            limited = (
+                error.code == 429
+                or error.headers.get("retry-after")
+                or error.headers.get("x-ratelimit-remaining") == "0"
+            )
             hint = "。トークンを確かめてください" if error.code in (401, 403) and not limited else ""
             raise GitHubError(f"GitHubが{error.code}を返しました{hint}", bool(limited or error.code >= 500)) from None
         except (OSError, ValueError) as error:
@@ -245,7 +255,11 @@ class GitHub:
             if len(issues) != page["totalCount"]:
                 raise GitHubError("取得している間にIssueが変わりました")
             # Somebody else's fork may use any branch name, so only this repository counts.
-            pulls = {pull["number"]: pull["headRefName"] for pull in nodes(found["pullRequests"]) if not pull["isCrossRepository"]}
+            pulls = {
+                pull["number"]: pull["headRefName"]
+                for pull in nodes(found["pullRequests"])
+                if not pull["isCrossRepository"]
+            }
             branches = {BRANCHES + ref["name"] for ref in nodes(found["refs"])}
             return Snapshot(found["defaultBranchRef"]["name"], tuple(issues.values()),
                             frozenset(branches.union(pulls.values())), frozenset(pulls))  # fmt: skip
@@ -274,12 +288,19 @@ class GitHub:
         """Return the state of a pull request, and what approvers wrote in its review."""
         with complete():
             found = []
-            for threads, repository in self.pages(PULL, lambda found: found["pullRequest"]["reviewThreads"], number=number):
+            for threads, repository in self.pages(
+                PULL, lambda found: found["pullRequest"]["reviewThreads"], number=number
+            ):
                 pull = repository["pullRequest"]
                 for thread in threads:
                     place = f"{thread['path']}:{thread['line'] or '?'}" + ("(解決済み)" if thread["isResolved"] else "")
                     found += [(comment, place) for comment in nodes(thread["comments"])]
-            found += [(comment, "") for name in ("reviews", "comments") for comment in nodes(pull[name]) if comment["body"].strip()]
+            found += [
+                (comment, "")
+                for name in ("reviews", "comments")
+                for comment in nodes(pull[name])
+                if comment["body"].strip()
+            ]
             return pull["state"], sort_comments(sorted(found, key=lambda item: item[0]["createdAt"]), approvers)
 
     def write(self, mutation, **values):
@@ -343,7 +364,13 @@ class GitHub:
         repository, _, _ = self.target("")
         with complete():
             for label in wanted:
-                self.write(CREATE_LABEL, repositoryId=repository, name=label.name, color=label.color, description=label.description)
+                self.write(
+                    CREATE_LABEL,
+                    repositoryId=repository,
+                    name=label.name,
+                    color=label.color,
+                    description=label.description,
+                )
 
 
 def connect(token: str, repository: str) -> GitHub:

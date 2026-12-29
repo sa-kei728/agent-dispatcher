@@ -86,14 +86,20 @@ def has_content(body, heading):
             found.append(line)
         if match and match[2] == heading:
             level = len(match[1])
-    rest = re.sub(r"^\s*(([-*+]|\d+\.)(\s+|$))?(\[[ xX]?\])?|_No response_|^\s*#+.*", "", "\n".join(found), flags=re.MULTILINE)
+    rest = re.sub(
+        r"^\s*(([-*+]|\d+\.)(\s+|$))?(\[[ xX]?\])?|_No response_|^\s*#+.*", "", "\n".join(found), flags=re.MULTILINE
+    )
     return bool(rest.strip())
 
 
 def held_by_record(issue: Issue, record: Record, now: datetime) -> str | None:
     """Return the state of a task that ran before, unless it goes on now."""
     if record.wake_at and record.state is not State.PUBLISHING:
-        return f"{record.state}: {record.reason}。{record.wake_at.astimezone():%m-%d %H:%M}から続ける" if record.wake_at > now else None
+        return (
+            f"{record.state}: {record.reason}。{record.wake_at.astimezone():%m-%d %H:%M}から続ける"
+            if record.wake_at > now
+            else None
+        )
     if record.state in NEW_APPROVAL_RESTARTS and issue.approval.at > record.approved_at:
         return None
     return f"{record.state}: {record.reason or record.kind.label}" if record.kind else str(record.state)
@@ -134,7 +140,11 @@ def held_by_claude(known: Known, now: datetime, limits: Limits) -> str | None:
         return "利用枠の共有の記録を使えない"
     hold = known.hold
     if hold and (hold["until"] is None or now.timestamp() < hold["until"]):
-        until = f"{datetime.fromtimestamp(hold['until']).astimezone():%m-%d %H:%M}まで" if hold["until"] else "`resume`するまで"
+        until = (
+            f"{datetime.fromtimestamp(hold['until']).astimezone():%m-%d %H:%M}まで"
+            if hold["until"]
+            else "`resume`するまで"
+        )
         return f"{hold['reason']}({until})"
     for name, limit in ((FIVE_HOURS, limits.stop_at_5h_percent), (WEEK, limits.stop_at_week_percent)):
         used = known.usage.get(name)
@@ -144,7 +154,12 @@ def held_by_claude(known: Known, now: datetime, limits: Limits) -> str | None:
 
 
 def places(
-    records: dict[int, Record], start_times: Iterable[datetime], known: Known, paused: bool, now: datetime, limits: Limits
+    records: dict[int, Record],
+    start_times: Iterable[datetime],
+    known: Known,
+    paused: bool,
+    now: datetime,
+    limits: Limits,
 ) -> tuple[int, str]:
     """Return how many tasks may start now, and why not more."""
     if paused:
@@ -152,9 +167,18 @@ def places(
     if why := held_by_claude(known, now, limits):
         return 0, why
     return min(
-        (limits.workers - sum(record.active for record in records.values()), f"同時に動くWorkerの上限({limits.workers})"),
-        (limits.starts_per_day - sum(now - at < DAY for at in start_times), f"24時間の起動回数の上限({limits.starts_per_day})"),
-        (limits.waiting_for_review - sum(record.state is State.REVIEW for record in records.values()), f"レビュー待ちの上限({limits.waiting_for_review})"),
+        (
+            limits.workers - sum(record.active for record in records.values()),
+            f"同時に動くWorkerの上限({limits.workers})",
+        ),
+        (
+            limits.starts_per_day - sum(now - at < DAY for at in start_times),
+            f"24時間の起動回数の上限({limits.starts_per_day})",
+        ),
+        (
+            limits.waiting_for_review - sum(record.state is State.REVIEW for record in records.values()),
+            f"レビュー待ちの上限({limits.waiting_for_review})",
+        ),
     )
 
 

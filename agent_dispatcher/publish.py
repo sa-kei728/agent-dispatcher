@@ -44,15 +44,22 @@ def pull_section(report, checks, requirements):
     unstable = [f"{check['name']}: 1回目は{check['first']}" for check in checks if check.get("first")]
     parts = []
     if requirements:
-        parts.append("> [!IMPORTANT]\n> **要求を定めたファイルを変えています**\n" + quoted("\n".join(f"- `{name}`" for name in requirements)))
+        parts.append(
+            "> [!IMPORTANT]\n> **要求を定めたファイルを変えています**\n"
+            + quoted("\n".join(f"- `{name}`" for name in requirements))
+        )
     if unsure:
-        parts.append("> [!WARNING]\n> **未確認**\n" + quoted("\n".join(f"- {' '.join(text.split())}" for text in unsure)))
+        parts.append(
+            "> [!WARNING]\n> **未確認**\n" + quoted("\n".join(f"- {' '.join(text.split())}" for text in unsure))
+        )
     if unstable:
         parts.append("> [!WARNING]\n> **1回目に失敗し、やり直しで通った検証**\n" + quoted("\n".join(f"- {text}" for text in unstable))
                      + "\n>\n> 変更が原因で不安定になったのかを、確かめてください。")  # fmt: skip
     if checks:
         rows = [f"| {check['name']} | {check['result']} | {check['detail']} |" for check in checks]
-        parts.append("Dispatcherが、隔離の中で実行した結果です。\n\n| 検証 | 結果 | 補足 |\n|---|---|---|\n" + "\n".join(rows))
+        parts.append(
+            "Dispatcherが、隔離の中で実行した結果です。\n\n| 検証 | 結果 | 補足 |\n|---|---|---|\n" + "\n".join(rows)
+        )
     rest = report["follow_ups"][FOLLOW_UPS:]
     if rest:
         parts.append("登録していない課題:\n\n" + "\n".join(f"- {item['type']}: {item['title']}" for item in rest))
@@ -100,7 +107,9 @@ class Publisher:
         work = self.workspaces.folder(number)
         if not run.result.get("commit"):
             try:
-                commit = self.workspaces.take(number, lambda text: self.workers.inside(number, work, text), bool(record.pull))
+                commit = self.workspaces.take(
+                    number, lambda text: self.workers.inside(number, work, text), bool(record.pull)
+                )
                 self.workspaces.refuse_workflows(number)
             except ChangesError as error:
                 self.store.end(number, Kind.CHANGES, str(error))
@@ -148,7 +157,11 @@ class Publisher:
         """Return the kind and the place of each secret that would go to GitHub, but never the secret itself."""
         rules = Rules(**self.config.secret_rules)
         report = result["report"]
-        found = [(kind, place) for place, text in self.workspaces.added_lines(number, result["commit"]) for kind in rules.find(text)]
+        found = [
+            (kind, place)
+            for place, text in self.workspaces.added_lines(number, result["commit"])
+            for kind in rules.find(text)
+        ]
         texts = {"PRの本文": report["pull_request"], "報告": [report["summary"], report["unverified"]]}
         texts |= {f"見つけた課題{place}": item for place, item in enumerate(report["follow_ups"], 1)}
         # The report comes from the log, so its secrets are already taken out.
@@ -167,7 +180,9 @@ class Publisher:
             behind = self.workspaces.behind(number, run.result["commit"], snapshot.default_branch, snapshot.branches)
             if behind:
                 news = self.workers.input(number) / NEWS
-                self.workspaces.take_in(number, snapshot.default_branch, behind, news, lambda text: self.workers.inside(number, work, text))
+                self.workspaces.take_in(
+                    number, snapshot.default_branch, behind, news, lambda text: self.workers.inside(number, work, text)
+                )
                 # What is pushed must be what was verified. After a crash between the two, the old commit comes back here.
                 self.store.move(number, State.VERIFYING, reason=f"GitHubで{behind}が進んだので、取り込んで検証し直す")
                 self.store.note(run, commit=None)
@@ -195,7 +210,9 @@ class Publisher:
             elif record.attempts >= self.config.limits.retries:
                 self.store.end(number, Kind.TRANSIENT, f"PRを作れない: {error}")
             else:
-                self.store.move(number, State.PUBLISHING, Kind.TRANSIENT, str(error), wait(record.attempts), record.attempts + 1)
+                self.store.move(
+                    number, State.PUBLISHING, Kind.TRANSIENT, str(error), wait(record.attempts), record.attempts + 1
+                )
         else:
             self.store.move(number, State.REVIEW)
 

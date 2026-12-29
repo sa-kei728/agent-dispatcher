@@ -13,7 +13,19 @@ from agent_dispatcher.publish import Publisher, wait
 from agent_dispatcher.shared import STOP, Shared, Told
 from agent_dispatcher.store import Kind, State
 from agent_dispatcher.tasks import CHAT, READY, branch_name, make_plan
-from agent_dispatcher.worker import AGAIN, GO_ON, MOVED, NEWS, PROMPT, REMOVE, REVIEW, TIME, IsolationError, Outcome, times
+from agent_dispatcher.worker import (
+    AGAIN,
+    GO_ON,
+    MOVED,
+    NEWS,
+    PROMPT,
+    REMOVE,
+    REVIEW,
+    TIME,
+    IsolationError,
+    Outcome,
+    times,
+)
 from agent_dispatcher.workspace import ChangesError, WorkspaceError
 
 
@@ -70,20 +82,32 @@ class Dispatcher:
         """Write the files for a Worker, and return nothing. The Worker can only read them."""
         folder = self.workers.input(issue.number)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        names = {"number": issue.number, "folder": folder, "branch": branch_name(issue.number), "default": snapshot.default_branch}
+        names = {
+            "number": issue.number,
+            "folder": folder,
+            "branch": branch_name(issue.number),
+            "default": snapshot.default_branch,
+        }
         review = self.github.pull(record.pull, self.config.approvers)[1] if record and record.pull else None
-        parts = [GO_ON] if session else [PROMPT, AGAIN if record else "", MOVED if moved else "", REVIEW if review else ""]
+        parts = (
+            [GO_ON] if session else [PROMPT, AGAIN if record else "", MOVED if moved else "", REVIEW if review else ""]
+        )
         workflows = self.workspaces.own_workflows(issue.number)
         if workflows:  # also for a session that goes on, until the Dispatcher saw that they are gone
             parts.append(REMOVE)
             names["workflows"] = "、".join(workflows)
-        names |= times(datetime.now().astimezone(), self.config.limits.task_minutes)  # the Worker starts right after this
+        names |= times(
+            datetime.now().astimezone(), self.config.limits.task_minutes
+        )  # the Worker starts right after this
         texts = {
             "issue.md": f"# {issue.title}\n\n{issue.body}\n",
             "comments.md": show_comments(comments),
             "review.md": show_comments(review) if review else "なし",
             # Titles of other people are not checked by anybody, so they stay out.
-            "issues.md": "\n".join(f"#{i.number} {i.title}" for i in snapshot.issues if i.author in self.config.approvers) or "なし",
+            "issues.md": "\n".join(
+                f"#{i.number} {i.title}" for i in snapshot.issues if i.author in self.config.approvers
+            )
+            or "なし",
             "prompt.txt": "".join([*parts, TIME]).format(**names),
         }
         for name, text in texts.items():
@@ -104,11 +128,15 @@ class Dispatcher:
             work = self.workspaces.prepare(number, snapshot.default_branch, snapshot.branches, news)
             self.workers.probe(number, work)
             # A session that goes on does not expect other files. Its changes are merged before the push.
-            moved = not session and not self.workspaces.catch_up(number, news, lambda text: self.workers.inside(number, work, text))
+            moved = not session and not self.workspaces.catch_up(
+                number, news, lambda text: self.workers.inside(number, work, text)
+            )
             self.write_input(issue, record, comments, snapshot, session, moved)
             self.workers.launch(run, work, session)
         except (WorkspaceError, GitHubError) as error:
-            self.finish(run, Outcome(Kind.TRANSIENT if error.transient else Kind.OTHER, str(error), {"session": session}))
+            self.finish(
+                run, Outcome(Kind.TRANSIENT if error.transient else Kind.OTHER, str(error), {"session": session})
+            )
         except ChangesError as error:
             self.finish(run, Outcome(Kind.CHANGES, str(error)))
         except (IsolationError, ConfigError, OSError) as error:
@@ -221,7 +249,10 @@ class Dispatcher:
             self.start(issue, snapshot)
 
     def at_work(self):
-        return any(record.state in (State.RUNNING, State.VERIFYING) and record.active for record in self.store.records().values())
+        return any(
+            record.state in (State.RUNNING, State.VERIFYING) and record.active
+            for record in self.store.records().values()
+        )
 
     def run(self, once=False):
         """Repeat until somebody asks to stop and no Worker is left."""

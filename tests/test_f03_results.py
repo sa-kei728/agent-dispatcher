@@ -16,7 +16,11 @@ from agent_dispatcher.store import State, Store
 
 WORKFLOW = ".github/workflows/ci.yml"
 COMMIT = "echo {0} >> {1} && git add {1} && git commit --quiet --message='{0}'"
-REPORT = {"outcome": "done", "summary": "テストは通った", "pull_request": {"title": "題名", "body": "本文\n\nCloses #1"}}
+REPORT = {
+    "outcome": "done",
+    "summary": "テストは通った",
+    "pull_request": {"title": "題名", "body": "本文\n\nCloses #1"},
+}
 
 
 def verify(name, command, extra=""):
@@ -61,9 +65,13 @@ class Base(SandboxTest):
         """Do what GitHub does with a token that has no permission for workflows."""
         self.new_main(workflow="old\n")
         hook = self.origin / ".git/hooks/update"
-        hook.write_text('#!/bin/sh\ngit diff --quiet main "$3" -- .github/workflows || { echo "without workflow scope"; exit 1; }\n')
+        hook.write_text(
+            '#!/bin/sh\ngit diff --quiet main "$3" -- .github/workflows || { echo "without workflow scope"; exit 1; }\n'
+        )
         hook.chmod(0o755)
-        self.write_config('requirement_files = ["a.txt"]\n' + self.config + verify("tests", "git rev-parse HEAD >> ../tmp/seen"))
+        self.write_config(
+            'requirement_files = ["a.txt"]\n' + self.config + verify("tests", "git rev-parse HEAD >> ../tmp/seen")
+        )
 
     def verified(self):
         return (self.state / "work/1/tmp/seen").read_text(encoding="utf-8").split()
@@ -86,11 +94,15 @@ class ResultsTest(Base):
         self.until(1, "レビュー待ち")
 
     def test_f03_2_the_report_does_not_replace_the_verification(self):
-        self.write_config(self.config + verify("documents", "true") + verify("tests", "echo output-of-the-test; exit 3"))
+        self.write_config(
+            self.config + verify("documents", "true") + verify("tests", "echo output-of-the-test; exit 3")
+        )
         self.github.add(1)
         self.behaviour({1: {"report": REPORT}})
         task = self.until(1, "失敗")
-        self.assertEqual((task["kind"], task["reason"]), ("検証の失敗", "tests(1回目: 終了コード3、2回目: 終了コード3)"))
+        self.assertEqual(
+            (task["kind"], task["reason"]), ("検証の失敗", "tests(1回目: 終了コード3、2回目: 終了コード3)")
+        )
         self.assertEqual((self.github.pulls, self.refs()), ([], {"main"}))
         self.assertIn("output-of-the-test", self.command("logs", "1")[1])
         for _ in range(2):
@@ -125,7 +137,11 @@ class ResultsTest(Base):
         self.assertEqual(len(self.git("rev-parse", "agent/issue-1").strip()), 64)
 
     def test_f03_3_no_pull_request_without_changes(self):
-        shells = {1: "true", 2: COMMIT.format("x", "b.txt") + "; echo y > c.txt", 3: "git switch --quiet main; " + COMMIT.format("x", "b.txt")}
+        shells = {
+            1: "true",
+            2: COMMIT.format("x", "b.txt") + "; echo y > c.txt",
+            3: "git switch --quiet main; " + COMMIT.format("x", "b.txt"),
+        }
         for number in shells:
             self.github.add(number)
         self.behaviour({number: {"shell": shell} for number, shell in shells.items()})
@@ -144,7 +160,9 @@ class ResultsTest(Base):
         self.until(1, "レビュー待ち")
         body = self.github.pulls[0]["body"]
         top = body[: body.index("本文")]
-        self.assertIn("**未確認**\n> - 検証「tests」: 出力に`skipped=`がある\n> - Workerの報告: 実機では 動かしていない", top)
+        self.assertIn(
+            "**未確認**\n> - 検証「tests」: 出力に`skipped=`がある\n> - Workerの報告: 実機では 動かしていない", top
+        )
         self.assertIn("**要求を定めたファイルを変えています**\n> - `docs/requirements.md`\n", top)
         self.assertNotIn("other.md", body)
         self.assertNotIn("成功", body)
@@ -202,14 +220,19 @@ class ResultsTest(Base):
             self.once()
         self.assertEqual([self.tasks()[n]["state"] for n in (1, 2)], ["レビュー待ち"] * 2)
         for request in self.github.requests:
-            self.assertNotRegex(request["query"], r"(?i)\bmerge|enablePullRequestAutoMerge|addLabels|addPullRequestReview")
+            self.assertNotRegex(
+                request["query"], r"(?i)\bmerge|enablePullRequestAutoMerge|addLabels|addPullRequestReview"
+            )
         self.assertLessEqual(set(self.writes()), {"createPullRequest", "addComment"})
         pulls = {pull["head"]: pull for pull in self.github.pulls}
         pulls["agent/issue-1"]["state"], pulls["agent/issue-2"]["state"] = "MERGED", "CLOSED"
         self.github.close_issue(1)
         self.once()
         tasks = self.tasks()
-        self.assertEqual([(tasks[n]["state"], tasks[n]["kind"]) for n in (1, 2)], [("完了", None), ("停止", "PRがマージされずに閉じられた")])
+        self.assertEqual(
+            [(tasks[n]["state"], tasks[n]["kind"]) for n in (1, 2)],
+            [("完了", None), ("停止", "PRがマージされずに閉じられた")],
+        )
         self.assertEqual([path.name for path in (self.state / "work").iterdir()], ["3"])
         self.assertEqual(sorted(path.name for path in (self.state / "logs").iterdir()), ["1", "2", "3"])
         # A new approval goes on from the branch that is still there, and never overwrites it.
@@ -218,7 +241,9 @@ class ResultsTest(Base):
         self.github.label(2)
         self.until(2, "レビュー待ち")
         self.assertIn(before, self.git("rev-list", "agent/issue-2"))
-        self.assertEqual([pull["state"] for pull in self.github.pulls if pull["head"] == "agent/issue-2"], ["CLOSED", "OPEN"])
+        self.assertEqual(
+            [pull["state"] for pull in self.github.pulls if pull["head"] == "agent/issue-2"], ["CLOSED", "OPEN"]
+        )
 
     def test_f03_8_found_issues(self):
         body = "### 起きたこと\n\n落ちる\n\n### 期待した動作\n\n落ちない"
@@ -243,12 +268,16 @@ class ResultsTest(Base):
         pull["body"] = pull["body"].replace("Closes #1", "開発者の追記\n\nCloses #1")
         pull["reviews"].append(self.github.text("全体に良い"))
         pull["reviews"].append(self.github.text("INJECTED", by="stranger"))
-        pull["threads"].append({"path": "work.txt", "line": 7, "isResolved": False, "comments": [self.github.text("名前を直す")]})
+        pull["threads"].append(
+            {"path": "work.txt", "line": 7, "isResolved": False, "comments": [self.github.text("名前を直す")]}
+        )
         (self.origin / "a.txt").write_text("newer\n", encoding="utf-8")
         self.git("commit", "--quiet", "--all", "--message=newer main")
         self.github.unlabel(1)
         self.github.label(1)
-        shell = "cat {0}/review.md; git show origin/main:a.txt; git merge --quiet origin/main; ".format(self.state / "input/1")
+        shell = "cat {0}/review.md; git show origin/main:a.txt; git merge --quiet origin/main; ".format(
+            self.state / "input/1"
+        )
         self.behaviour({1: {"shell": shell + COMMIT.format("again", "work.txt")}})
         self.once()
         self.until(1, "レビュー待ち")
@@ -305,7 +334,7 @@ class ResultsTest(Base):
         task = self.until(1, "失敗")
         self.assertEqual((task["kind"], self.refs()), ("変更の不備", {"main"}))
         self.assertIn("取り込めない", task["reason"])
-        self.behaviour({1: {"shell": "test -z \"$(git status --porcelain)\" && git merge --quiet -X ours origin/main"}})
+        self.behaviour({1: {"shell": 'test -z "$(git status --porcelain)" && git merge --quiet -X ours origin/main'}})
         self.command("retry", "1")
         self.until(1, "レビュー待ち")
         self.assertEqual(self.git("show", "agent/issue-1:work.txt"), "1\n")
@@ -328,7 +357,11 @@ class ResultsTest(Base):
             with self.subTest(shell):
                 task = self.until(number, "失敗", "レビュー待ち")
                 self.assertEqual(task["kind"], "変更の不備")
-                for text in (name, "要らないなら、`retry`する", "要るなら、開発者が先に既定のブランチに入れてから、`retry`する"):
+                for text in (
+                    name,
+                    "要らないなら、`retry`する",
+                    "要るなら、開発者が先に既定のブランチに入れてから、`retry`する",
+                ):
                     self.assertIn(text, task["reason"])
                 self.assertFalse((self.state / f"work/{number}/tmp/seen").exists())
                 self.assertEqual(self.calls(number), 1)
@@ -370,7 +403,11 @@ class BranchTest(Base):
 
     def developer(self, shell):
         """Do something to the branch of the pull request, as on GitHub. Return its new last commit."""
-        who = {f"GIT_{role}_{key}": value for role in ("AUTHOR", "COMMITTER") for key, value in (("NAME", "d"), ("EMAIL", "d@localhost"))}
+        who = {
+            f"GIT_{role}_{key}": value
+            for role in ("AUTHOR", "COMMITTER")
+            for key, value in (("NAME", "d"), ("EMAIL", "d@localhost"))
+        }
         self.git("switch", "--quiet", self.NAME)
         subprocess.run(["bash", "-ec", shell], cwd=self.origin, env=os.environ | who, check=True, capture_output=True)
         self.git("switch", "--quiet", "main")
@@ -524,7 +561,10 @@ class MovedBranchTest(BranchTest):
         self.assertEqual((len(self.verified()), self.verified()[-1], self.calls(1)), (3, self.tip(), 2))
 
     def test_f03_20_the_branch_moves_during_the_verification(self):
-        self.write_config(self.config + verify("tests", "git rev-parse HEAD >> ../tmp/seen; while test -e ../tmp/hold; do sleep 0.1; done"))
+        self.write_config(
+            self.config
+            + verify("tests", "git rev-parse HEAD >> ../tmp/seen; while test -e ../tmp/hold; do sleep 0.1; done")
+        )
         self.review()
         hold = self.state / "work/1/tmp/hold"
         hold.touch()
@@ -660,7 +700,10 @@ class WorkflowTest(BranchTest):
     def test_f03_24_the_developer_puts_the_change_into_the_default_branch(self):
         self.fail_with_a_workflow()
         self.new_main(workflow="old\nx\n")
-        self.retry(shell="git reset --quiet --hard HEAD~1; git merge --quiet origin/main; " + COMMIT.format("again", "work.txt"))
+        self.retry(
+            shell="git reset --quiet --hard HEAD~1; git merge --quiet origin/main; "
+            + COMMIT.format("again", "work.txt")
+        )
         self.until(1, "レビュー待ち")
         self.assertEqual((self.verified(), self.published_files()), ([self.tip()], {"work.txt"}))
         self.assertEqual(self.git("show", f"{self.NAME}:{WORKFLOW}"), "old\nx\n")
@@ -691,7 +734,9 @@ class WorkflowTest(BranchTest):
 
     def test_f03_25_workflows_that_came_from_github(self):
         self.review()
-        (self.origin / ".git/hooks/update").unlink()  # the developer has the permission, so the branch may differ from main
+        (
+            self.origin / ".git/hooks/update"
+        ).unlink()  # the developer has the permission, so the branch may differ from main
         self.new_main(workflow="new\n")
         tip = self.developer(COMMIT.format("theirs", ".github/workflows/other.yml"))
         self.again(shell="git merge --quiet --message=main origin/main; " + COMMIT.format("again", "work.txt"))
@@ -704,7 +749,9 @@ class WorkflowTest(BranchTest):
         self.review()
         tip = self.tip()
         self.new_main(workflow="new\n")
-        self.again(shell=f"git merge --quiet --no-commit --no-ff origin/main; echo mine > {WORKFLOW}; git commit --quiet --all --message=both")
+        self.again(
+            shell=f"git merge --quiet --no-commit --no-ff origin/main; echo mine > {WORKFLOW}; git commit --quiet --all --message=both"
+        )
         self.assert_refused(tip, WORKFLOW)
         self.assertEqual(len(self.verified()), 1)
 
@@ -720,7 +767,10 @@ class SecondRunTest(Base):
         return len((self.state / f"work/{number}/tmp/{name}").read_text(encoding="utf-8").splitlines())
 
     def flaky(self, name="flaky", then=""):
-        return verify(name, f"{self.COUNT.format(name)}if {self.FIRST.format(name)}; then echo first-output; exit 3; fi; echo second-output{then}")
+        return verify(
+            name,
+            f"{self.COUNT.format(name)}if {self.FIRST.format(name)}; then echo first-output; exit 3; fi; echo second-output{then}",
+        )
 
     def test_f03_12_and_f03_13_passed_on_the_second_run(self):
         self.write_config(self.config + self.flaky() + verify("steady", self.COUNT.format("steady")))
@@ -738,10 +788,16 @@ class SecondRunTest(Base):
         self.assertLess(logs.index("first-output"), logs.index("second-output"))
 
     def test_f03_12_failed_twice(self):
-        self.write_config(self.config + self.flaky("other") + verify("broken", self.COUNT.format("broken") + "exit $(wc -l < ../tmp/broken)"))
+        self.write_config(
+            self.config
+            + self.flaky("other")
+            + verify("broken", self.COUNT.format("broken") + "exit $(wc -l < ../tmp/broken)")
+        )
         self.github.add(1)
         task = self.until(1, "失敗")
-        self.assertEqual((task["kind"], task["reason"]), ("検証の失敗", "broken(1回目: 終了コード1、2回目: 終了コード2)"))
+        self.assertEqual(
+            (task["kind"], task["reason"]), ("検証の失敗", "broken(1回目: 終了コード1、2回目: 終了コード2)")
+        )
         for _ in range(3):
             self.once()
         self.assertEqual((self.ran("broken"), self.calls(1)), (2, 1))
@@ -798,7 +854,9 @@ class SecondRunTest(Base):
     def test_f03_15_a_second_run_without_a_result_does_not_count(self):
         self.crash_in_the_second_run()
         self.wait_for(lambda: not self.is_active(1))
-        max((self.state / "logs/1").rglob("end"), key=lambda path: path.stat().st_mtime).unlink()  # as after a loss of power
+        max(
+            (self.state / "logs/1").rglob("end"), key=lambda path: path.stat().st_mtime
+        ).unlink()  # as after a loss of power
         self.assertIn("2回目: 終了コード1", self.until(1, "失敗")["reason"])
         self.assertEqual(self.ran("all"), 3)
 
@@ -822,10 +880,18 @@ class SecretTest(Base):
             1: ({"shell": COMMIT.format(token, "b.txt")}, "GitHubのトークン: b.txt"),
             2: ({"shell": COMMIT.format("x", "b.txt"), "report": {"pull_request": body}}, "GitHubのトークン: PRの本文"),
             3: ({"report": {"follow_ups": [{"type": "Bug", "title": "t", "body": own}]}}, "設定の形式1: 見つけた課題1"),
-            4: ({"shell": f"echo x > b.txt; git add .; git commit --quiet --message='{own}'"}, "設定の形式1: コミットの説明"),
+            4: (
+                {"shell": f"echo x > b.txt; git add .; git commit --quiet --message='{own}'"},
+                "設定の形式1: コミットの説明",
+            ),
             # Taken out again by a second commit, but still in the history. Binary, so that a normal diff does not show it.
-            5: ({"shell": f"printf 'x\\0 {self.claude_token}0000000000' > b.txt; git add .; git commit -qm x; "
-                          "git rm -q b.txt; git commit -qm y"}, "Dispatcherの認証情報: b.txt"),  # fmt: skip
+            5: (
+                {
+                    "shell": f"printf 'x\\0 {self.claude_token}0000000000' > b.txt; git add .; git commit -qm x; "
+                    "git rm -q b.txt; git commit -qm y"
+                },
+                "Dispatcherの認証情報: b.txt",
+            ),  # fmt: skip
             6: ({"shell": f"printf 'x\\r{own}\\n' > b.txt; git add .; git commit -qm x"}, "設定の形式1: b.txt"),
         }
         self.behaviour({number: todo for number, (todo, _) in cases.items()})
@@ -842,7 +908,6 @@ class SecretTest(Base):
             self.assertNotIn(secret.encode(), logs)
         self.assertIn("伏せた文字列: GitHubのトークン", logs.decode())
         self.assertEqual((self.refs(), self.github.pulls), ({"main"}, []))
-
 
     def test_f06_5_a_secret_in_the_reason(self):
         token = "ghp_" + "a1B2" * 10
@@ -871,7 +936,10 @@ class TextTest(unittest.TestCase):
 
     def test_folders_of_this_computer(self):
         work = publish.Path.home() / ".local/state/x/work/1"
-        self.assertEqual(publish.public(f"{work}/repo/a.py と {work}/tmp と {publish.Path.home()}/b", work), "a.py と (作業領域)/tmp と ~/b")
+        self.assertEqual(
+            publish.public(f"{work}/repo/a.py と {work}/tmp と {publish.Path.home()}/b", work),
+            "a.py と (作業領域)/tmp と ~/b",
+        )
 
 
 if __name__ == "__main__":

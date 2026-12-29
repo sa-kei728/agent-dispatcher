@@ -127,7 +127,9 @@ class LimitTest(SandboxTest):
 
     def test_f02_6_time(self):
         self.github.add(1)
-        self.behaviour({1: {"shell": COMMIT.format("one") + "; trap '' TERM; setsid sleep 98772 >/dev/null 2>&1 &", "sleep": 300}})
+        self.behaviour(
+            {1: {"shell": COMMIT.format("one") + "; trap '' TERM; setsid sleep 98772 >/dev/null 2>&1 &", "sleep": 300}}
+        )
         self.once()
         self.wait_for(lambda: self.calls(1))
         self.wait_for(lambda: not self.is_active(1), 95)

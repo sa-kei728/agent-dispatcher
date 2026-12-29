@@ -26,12 +26,21 @@ UNUSED_HOSTS = ("example.com", "example.org", "example.net")  # the probe tries 
 TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"
 HIDDEN = ("/home", "/mnt", "/root", "/run", "/tmp")  # all places of Unix sockets, see D-012
 # The other programs that a Worker needs, each with its package in Ubuntu.
-PROGRAMS = {"git": "git", "bwrap": "bubblewrap", "socat": "socat", "rg": "ripgrep", "python3": "python3", "systemd-run": "systemd"}
+PROGRAMS = {
+    "git": "git",
+    "bwrap": "bubblewrap",
+    "socat": "socat",
+    "rg": "ripgrep",
+    "python3": "python3",
+    "systemd-run": "systemd",
+}
 MINIMUM = {"claude": (2, 1, 358), "srt": (0, 0, 84)}
 WINDOWS_PROGRAM = Path("/mnt/c/Windows/System32/cmd.exe")
 STOP_SECONDS = 30
 SYSTEMD_TRIES, SYSTEMD_PAUSE = 5, 1  # seconds between two tries
-NEWS = "default.bundle"  # newer commits of the default branch and of the task's branch on GitHub, for a folder that exists
+NEWS = (
+    "default.bundle"  # newer commits of the default branch and of the task's branch on GitHub, for a folder that exists
+)
 
 TEXT = {"type": "string"}
 TEXTS = {"type": "array", "items": TEXT}
@@ -47,7 +56,10 @@ REPORT_SCHEMA = record_schema(
     pull_request={"anyOf": [record_schema(title=TEXT, body=TEXT), {"type": "null"}]},
     questions=TEXTS,
     unverified=TEXTS,
-    follow_ups={"type": "array", "items": record_schema(type={"enum": ["Bug", "Feature", "Task"]}, title=TEXT, body=TEXT)},
+    follow_ups={
+        "type": "array",
+        "items": record_schema(type={"enum": ["Bug", "Feature", "Task"]}, title=TEXT, body=TEXT),
+    },
 )
 
 PROMPT = """\
@@ -98,7 +110,9 @@ def times(start: datetime, minutes: int) -> dict[str, str | int]:
     """Return what TIME says about a run. With a short limit, half of it is left for the end."""
     end = start + timedelta(minutes=minutes)
     wrap_up = end - timedelta(minutes=min(WRAP_UP_MINUTES, minutes / 2))
-    shown = {name: at.isoformat(timespec="seconds") for name, at in (("start", start), ("end", end), ("wrap_up", wrap_up))}
+    shown = {
+        name: at.isoformat(timespec="seconds") for name, at in (("start", start), ("end", end), ("wrap_up", wrap_up))
+    }
     return shown | {"minutes": minutes}
 
 
@@ -199,7 +213,10 @@ class Workers:
     def check_logs(self, run, place, check, again):
         """The folder for one run of a verification command. For another commit or configuration it is another one."""
         words = json.dumps([check.name, check.command, check.not_run, run.result.get("commit")])
-        return self.logs(run) / f"verify-{place}-{hashlib.sha256(words.encode()).hexdigest()[:8]}{'-again' if again else ''}"
+        return (
+            self.logs(run)
+            / f"verify-{place}-{hashlib.sha256(words.encode()).hexdigest()[:8]}{'-again' if again else ''}"
+        )
 
     def socket_folder(self, number):
         """The TMPDIR of srt. The path of a Unix socket has at most 107 characters, so this one is short."""
@@ -247,7 +264,14 @@ class Workers:
         (folder / name).write_text("\n".join([*lines, inside, ""]), encoding="utf-8")
         srt = [str(program("srt")), "--settings", str(folder / f"{kind}.json"), "--", "bash", str(folder / name)]
         # Start from an empty environment, so that nothing of the user's session gets in.
-        clean = ["/usr/bin/env", "-i", f"HOME={Path.home()}", f"PATH={search_path()}", "LANG=C.UTF-8", f"TMPDIR={sockets}"]
+        clean = [
+            "/usr/bin/env",
+            "-i",
+            f"HOME={Path.home()}",
+            f"PATH={search_path()}",
+            "LANG=C.UTF-8",
+            f"TMPDIR={sockets}",
+        ]
         return [*clean, *srt]
 
     def probe(self, number, work):
@@ -275,7 +299,9 @@ class Workers:
         shutil.copyfile(HERE / "probe.py", script)
         inside = f"exec python3 -I {shlex.quote(str(script))} {shlex.quote(json.dumps(ask))}"
         try:
-            done = subprocess.run(self.command(number, work, inside), cwd=work, capture_output=True, text=True, timeout=60)
+            done = subprocess.run(
+                self.command(number, work, inside), cwd=work, capture_output=True, text=True, timeout=60
+            )
             found = json.loads(done.stdout.strip().splitlines()[-1])
         except subprocess.TimeoutExpired:
             raise IsolationError("隔離の検査が60秒で終わりません") from None
@@ -290,7 +316,10 @@ class Workers:
                 (canary.read_text(encoding="utf-8") != value, "作業領域の外に書けてしまう"),
                 (found["programs"], f"起動できてしまう: {'、'.join(found['programs'])}"),
                 (found["proxy"] or found["direct"], "許可していない通信先につながってしまう"),
-                ([path for path in found["sockets"] if not path.startswith(sockets + "/")], "ほかのプログラムのソケットにつながってしまう"),
+                (
+                    [path for path in found["sockets"] if not path.startswith(sockets + "/")],
+                    "ほかのプログラムのソケットにつながってしまう",
+                ),
                 (found["token"], f"Claudeのトークンの本物の値が見えてしまう: {'、'.join(found['token'])}"),
             )
             if wrong
@@ -315,7 +344,12 @@ class Workers:
     def launch_check(self, run, work, place, check, again=False):
         """Start one verification command, with the same limits as a Worker but without any credentials."""
         inside = f"cd {shlex.quote(str(work / 'repo'))} && exec bash -c {shlex.quote(check.command)} 2>&1 < /dev/null"
-        self._start(self.check_logs(run, place, check, again), run.issue, self.command(run.issue, work, inside, with_token=False), work)
+        self._start(
+            self.check_logs(run, place, check, again),
+            run.issue,
+            self.command(run.issue, work, inside, with_token=False),
+            work,
+        )
 
     def inside(self, number, work, text):
         """Run a short shell command in the sandbox. Return its output, or None when it fails."""
@@ -398,11 +432,14 @@ def valid_report(report):
     if not isinstance(report, dict) or report.get("outcome") not in ("done", "needs_decision", "failed"):
         return False
     pull = report.get("pull_request")
-    if pull is not None and not (isinstance(pull, dict) and isinstance(pull.get("title"), str) and isinstance(pull.get("body"), str)):
+    if pull is not None and not (
+        isinstance(pull, dict) and isinstance(pull.get("title"), str) and isinstance(pull.get("body"), str)
+    ):
         return False
     found = report.get("follow_ups")
     if not isinstance(found, list) or not all(
-        isinstance(item, dict) and all(isinstance(item.get(name), str) for name in ("type", "title", "body")) for item in found
+        isinstance(item, dict) and all(isinstance(item.get(name), str) for name in ("type", "title", "body"))
+        for item in found
     ):
         return False
     lists = all(isinstance(report.get(name), list) for name in ("questions", "unverified"))
@@ -433,9 +470,14 @@ def told_at(event: dict[str, Any], ended: datetime) -> str:
 def read_usage(event: dict[str, Any], ended: datetime) -> dict[str, Told]:
     windows = (event.get("rate_limit_info") or {}).get("unifiedWindows") or {}
     return {
-        name: Told(name, {"percent": windows[key]["utilization"] * 100, "resets_at": windows[key]["resetsAt"]}, told_at(event, ended))
+        name: Told(
+            name,
+            {"percent": windows[key]["utilization"] * 100, "resets_at": windows[key]["resetsAt"]},
+            told_at(event, ended),
+        )
         for key, name in (("five_hour", FIVE_HOURS), ("seven_day", WEEK))
-        if isinstance(windows.get(key), dict) and all(isinstance(windows[key].get(part), (int, float)) for part in ("utilization", "resetsAt"))
+        if isinstance(windows.get(key), dict)
+        and all(isinstance(windows[key].get(part), (int, float)) for part in ("utilization", "resetsAt"))
     }
 
 

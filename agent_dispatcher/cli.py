@@ -82,7 +82,15 @@ def show_plan(plan: Plan, known: Known) -> None:
 def current_plan(config: configuration.Config) -> tuple[Plan, Known]:
     with opened(config, read_only=True) as store:
         snapshot, known = connect(config).snapshot(), Shared(config, store).known()
-        plan = make_plan(snapshot, store.records(), config, datetime.now(UTC), store.start_times(), known, store.fact("paused", False))
+        plan = make_plan(
+            snapshot,
+            store.records(),
+            config,
+            datetime.now(UTC),
+            store.start_times(),
+            known,
+            store.fact("paused", False),
+        )
         return plan, known
 
 
@@ -152,7 +160,9 @@ def check_claude(config):
         inside = f"cd repo && {workers.claude(prompt, '--model', 'haiku')}"
         output = work / "tmp" / "answer"
         with open(output, "w", encoding="utf-8") as file:
-            subprocess.run(workers.command(CHECK, work, inside), cwd=work, stdout=file, stderr=subprocess.DEVNULL, timeout=120)
+            subprocess.run(
+                workers.command(CHECK, work, inside), cwd=work, stdout=file, stderr=subprocess.DEVNULL, timeout=120
+            )
         results = [event for event in read_events(output) if event.get("type") == "result"]
     if not results or results[-1].get("is_error"):
         raise OSError(str(results[-1].get("result")) if results else "Claude Codeが返事をしませんでした")
@@ -311,7 +321,9 @@ def show_summary(answer: dict[str, Any], known: Known) -> None:
     print(f"{answer['repository']}: {'動いています' if answer['running'] else '動いていません'}{paused}")
     show_known(known)
     if answer["chat"]:
-        print(f"  {CHAT}が付いている(新しく始めない。動いているものは続ける): {'、'.join(f'#{number}' for number in answer['chat'])}")
+        print(
+            f"  {CHAT}が付いている(新しく始めない。動いているものは続ける): {'、'.join(f'#{number}' for number in answer['chat'])}"
+        )
 
 
 def status_command(config, args):
@@ -368,7 +380,12 @@ def logs_command(config, args):
 def log_files(folder):
     """Return the files of a run with content: first the Worker, then the verification commands."""
     folders = [folder, *sorted(folder.glob("verify-*"))]
-    return [path for each in folders for name in ("unit.txt", "error", "output") if (path := each / name).exists() and path.stat().st_size]
+    return [
+        path
+        for each in folders
+        for name in ("unit.txt", "error", "output")
+        if (path := each / name).exists() and path.stat().st_size
+    ]
 
 
 def follow(folder):
@@ -394,7 +411,11 @@ def parser():
         command.set_defaults(run=run)
         return command
 
-    new = add("add", add_command, "対象リポジトリを加える。設定、トークン、ラベルのうち、ないものだけを作り、サービスを起動する")
+    new = add(
+        "add",
+        add_command,
+        "対象リポジトリを加える。設定、トークン、ラベルのうち、ないものだけを作り、サービスを起動する",
+    )
     new.add_argument("repository", metavar="<owner>/<repository>", help="対象リポジトリの名前")
     add("check", check_command, "設定、プログラム、隔離、GitHubとClaudeの認証を確かめる")
     plan = add("plan", plan_command, "次に始めるタスクと、始めないタスクの理由を表示する。何も変えない")
@@ -410,7 +431,9 @@ def parser():
     logs.add_argument("number", type=int, help="Issueの番号")
     logs.add_argument("--follow", action="store_true", help="最後の回のWorkerのログだけを、終わるまで表示し続ける")
     add("cancel", cancel_command, "1つのWorkerを止める").add_argument("number", type=int, help="Issueの番号")
-    add("retry", retry_command, "失敗、停止、要確認のタスクを、もう一度始められるようにする").add_argument("number", type=int)
+    add("retry", retry_command, "失敗、停止、要確認のタスクを、もう一度始められるようにする").add_argument(
+        "number", type=int
+    )
     add("discard", discard_command, "タスクの作業領域と記録を捨てる").add_argument("number", type=int)
     for command in (plan, status):
         command.add_argument("--json", action="store_true", help="JSONで表示する")

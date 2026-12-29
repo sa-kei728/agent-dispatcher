@@ -175,7 +175,9 @@ def find(name=None):
     found = sorted(folder.glob("*.toml"))
     if len(found) != 1:
         names = "、".join(path.stem for path in found)
-        raise ConfigError(f"--configで設定を選んでください: {names}" if found else f"設定ファイルがありません: {folder}/<名前>.toml")
+        raise ConfigError(
+            f"--configで設定を選んでください: {names}" if found else f"設定ファイルがありません: {folder}/<名前>.toml"
+        )
     return found[0]
 
 

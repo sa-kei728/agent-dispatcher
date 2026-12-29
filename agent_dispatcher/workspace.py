@@ -13,7 +13,9 @@ from agent_dispatcher.tasks import branch_name
 TIMEOUT = 300
 BUNDLE_BYTES = 500_000_000
 WORKFLOWS = ".github/workflows"  # without the permission for workflows, GitHub refuses a push that changes them
-SAFE_GIT = "git -c core.fsmonitor=false -c core.hooksPath=/dev/null"  # for a folder that belongs to a Worker, in the sandbox
+SAFE_GIT = (
+    "git -c core.fsmonitor=false -c core.hooksPath=/dev/null"  # for a folder that belongs to a Worker, in the sandbox
+)
 
 
 class WorkspaceError(Exception):
@@ -28,7 +30,15 @@ class ChangesError(Exception):
     """The Worker did not leave changes that can become a pull request."""
 
 
-NETWORK = ("Could not resolve", "unable to access", "Connection", "timed out", "early EOF", "RPC failed", "returned error: 5")
+NETWORK = (
+    "Could not resolve",
+    "unable to access",
+    "Connection",
+    "timed out",
+    "early EOF",
+    "RPC failed",
+    "returned error: 5",
+)
 
 
 def fetch_news(news):
@@ -189,11 +199,14 @@ class Workspaces:
     def _merge(self, number, commit, what, news, run_inside):
         """Merge a commit into the branch of a task, in the sandbox. Safe to repeat. Return False when the folder stayed as it was."""
         branch, safe = f"refs/heads/{branch_name(number)}", SAFE_GIT
-        return run_inside(f"""cd repo || exit 1
+        return (
+            run_inside(f"""cd repo || exit 1
 {fetch_news(news)}
 {safe} merge-base --is-ancestor {commit} {branch} && exit 0
 test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse --git-path MERGE_HEAD)" || exit 1
-{safe} merge --quiet -m {shlex.quote(f'Merge {what}')} {commit} || {{ {safe} merge --abort; exit 1; }}""") is not None
+{safe} merge --quiet -m {shlex.quote(f"Merge {what}")} {commit} || {{ {safe} merge --abort; exit 1; }}""")
+            is not None
+        )
 
     def catch_up(self, number, news, run_inside):
         """Bring the folder up to the branch on GitHub. Return False when Git cannot do it."""
@@ -211,12 +224,16 @@ test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse -
         Everything that reads the folder runs in the sandbox: the Worker could have made .git a link to another repository.
         """
         name, safe = branch_name(number), SAFE_GIT
-        state = run_inside(f'cd repo && test "$({safe} symbolic-ref HEAD)" = refs/heads/{name} && {safe} status --porcelain | head -n 1000')
+        state = run_inside(
+            f'cd repo && test "$({safe} symbolic-ref HEAD)" = refs/heads/{name} && {safe} status --porcelain | head -n 1000'
+        )
         if state is None:
             raise ChangesError(f"作業領域が、{name}のブランチのGitリポジトリではない")
         changed = state.decode(errors="replace").splitlines()
         if changed:
-            raise ChangesError(f"コミットしていない変更が{len(changed)}件残っている: {'、'.join(line[3:] for line in changed[:5])}")
+            raise ChangesError(
+                f"コミットしていない変更が{len(changed)}件残っている: {'、'.join(line[3:] for line in changed[:5])}"
+            )
         base, taken = self.commit(f"refs/base/{number}"), f"refs/taken/{number}"
         count = run_inside(f"cd repo && {safe} rev-list --count {base}..{name}")
         if count is None or count.strip() == b"0":
@@ -225,7 +242,9 @@ test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse -
         bundle = self.mirror.parent / f"{number}.bundle"
         try:
             bundle.write_bytes(content or b"")
-            self.in_mirror("-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags", bundle, f"+refs/heads/{name}:{taken}")
+            self.in_mirror(
+                "-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags", bundle, f"+refs/heads/{name}:{taken}"
+            )
         except WorkspaceError as error:
             raise ChangesError(f"コミットを取り出せない: {error}") from None
         finally:
@@ -246,7 +265,11 @@ test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse -
         taken = self.commit(f"refs/taken/{number}")
         if not taken:
             return []
-        known = [commit for commit in map(self.commit, (f"refs/{kind}/{number}" for kind in ("base", "github", "pushed"))) if commit]
+        known = [
+            commit
+            for commit in map(self.commit, (f"refs/{kind}/{number}" for kind in ("base", "github", "pushed")))
+            if commit
+        ]
         # --full-history, because Git leaves out a side branch when the merge dropped its change.
         found = self.in_mirror("log", "--full-history", "-c", "--name-only", "--no-renames", "--format=", "-z",
                                taken, *(f"^{commit}" for commit in known), "--", WORKFLOWS)  # fmt: skip
@@ -305,7 +328,9 @@ test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse -
         log = self.in_mirror("log", "--format=commit %H %P", "--patch", "-m", "--text", "--no-ext-diff", "--no-textconv", "--no-color",
                              "--no-renames", "--unified=0", f"refs/base/{number}..{commit}")  # fmt: skip
         # No line of a patch begins with a "c".
-        for commit_and_parents, patches in groupby(f"\n{log}".split("\ncommit ")[1:], lambda text: text.partition("\n")[0]):
+        for commit_and_parents, patches in groupby(
+            f"\n{log}".split("\ncommit ")[1:], lambda text: text.partition("\n")[0]
+        ):
             first, *others = [list(added(patch)) for patch in patches]
             # A merge has a patch for each parent that it differs from. What a parent has too, such as the default branch, is not new.
             if len(others) + 1 < len(commit_and_parents.split()) - 1:
@@ -321,7 +346,9 @@ test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse -
         if name == default_branch:
             raise WorkspaceError("既定のブランチにはpushしません")
         github = self.commit(f"refs/github/{number}")
-        if not github or not self.contains(github, commit):  # after a crash, the developer may already have added commits to it
+        if not github or not self.contains(
+            github, commit
+        ):  # after a crash, the developer may already have added commits to it
             self.in_mirror("push", "--quiet", self.url, f"{commit}:refs/heads/{name}", token=self.token)
         self.in_mirror("update-ref", f"refs/pushed/{number}", commit)
 

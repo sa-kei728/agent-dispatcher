@@ -43,7 +43,9 @@ class AddTest(CommandTest):
         self.bin = self.home / "bin"
         self.bin.mkdir()
         for name in (*PROGRAMS, *MINIMUM):
-            (self.bin / name).write_text(f"#!/bin/sh\necho {'.'.join(map(str, MINIMUM.get(name, (1,))))}\n", encoding="utf-8")
+            (self.bin / name).write_text(
+                f"#!/bin/sh\necho {'.'.join(map(str, MINIMUM.get(name, (1,))))}\n", encoding="utf-8"
+            )
             (self.bin / name).chmod(0o755)
         self.pasted, self.typed, self.terminal = [TOKEN, CLAUDE], ["make test", "y"], True
         self.systemctl = mock.Mock(return_value=subprocess.CompletedProcess([], 0, "", ""))
@@ -100,7 +102,10 @@ class AddTest(CommandTest):
     def test_f05_8_a_link_for_the_token(self) -> None:
         self.pasted = []
         text = self.refused(1, "途中でやめました")
-        self.assertIn(f"&target_name={REPOSITORY.split('/')[0]}&expires_in=90&contents=write&issues=write&pull_requests=write", text)
+        self.assertIn(
+            f"&target_name={REPOSITORY.split('/')[0]}&expires_in=90&contents=write&issues=write&pull_requests=write",
+            text,
+        )
         self.assertLessEqual(len(re.search("name=([^&]*)", text)[1]), 40)
 
     def test_f05_8_without_a_verification_command(self) -> None:
@@ -119,7 +124,10 @@ class AddTest(CommandTest):
         code, out, err = self.command("add", REPOSITORY)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(self.files(), before)
-        self.assertEqual(self.github.labels, ["Agent:Ready", "needs:user", "priority:high", "priority:low", "agent:chat", "user:todo"])
+        self.assertEqual(
+            self.github.labels,
+            ["Agent:Ready", "needs:user", "priority:high", "priority:low", "agent:chat", "user:todo"],
+        )
         self.typed, writes = ["y"], len(self.writes())
         self.assertIn("作るものはありません", self.command("add", REPOSITORY)[1])
         self.assertEqual((self.files(), len(self.writes())), (before, writes))
@@ -146,7 +154,13 @@ class AddTest(CommandTest):
 
     def test_f05_10_names_the_missing_tokens_without_a_terminal(self) -> None:
         self.terminal = False
-        self.refused(2, "GitHubのトークンがありません", "personal-access-tokens/new?", "Claudeのトークンがありません", "claude setup-token")
+        self.refused(
+            2,
+            "GitHubのトークンがありません",
+            "personal-access-tokens/new?",
+            "Claudeのトークンがありません",
+            "claude setup-token",
+        )
         self.assertEqual(self.github.requests, [])
 
     def test_f05_10_an_empty_answer_and_the_wrong_token(self) -> None:

@@ -159,7 +159,9 @@ class Store:
 
     def records(self):
         """Return {issue number: Record}."""
-        found = self.rows("SELECT issue, title, approved_at, pull, state, kind, reason, wake_at, attempts, notice FROM task")
+        found = self.rows(
+            "SELECT issue, title, approved_at, pull, state, kind, reason, wake_at, attempts, notice FROM task"
+        )
         return {
             row[0]: Record(*row[:2], moment(row[2]), row[3], State(row[4]), Kind[row[5]] if row[5] else None, row[6],
                            moment(row[7]), *row[8:])
@@ -181,8 +183,12 @@ class Store:
         if issue not in self.records():
             if state not in MOVES[None]:
                 raise StoreError(f"#{issue}: 記録なしから{state}には変えられません")
-            self.db.execute("INSERT INTO task VALUES (?, ?, ?, NULL, ?, NULL, '', NULL, 0, NULL)", (issue, title, "", state.value))
-        self.db.execute("UPDATE task SET title = ?, approved_at = ? WHERE issue = ?", (title, approved_at.isoformat(), issue))
+            self.db.execute(
+                "INSERT INTO task VALUES (?, ?, ?, NULL, ?, NULL, '', NULL, 0, NULL)", (issue, title, "", state.value)
+            )
+        self.db.execute(
+            "UPDATE task SET title = ?, approved_at = ? WHERE issue = ?", (title, approved_at.isoformat(), issue)
+        )
 
     def move(self, issue, state, kind=None, reason="", wake_at=None, attempts=0):
         with self.change():
@@ -210,7 +216,9 @@ class Store:
             if record and record.active:
                 raise StoreError(f"#{issue}は、もう動いています")
             self._approve(issue, title, approved_at, State.RUNNING)
-            self._move(issue, State.RUNNING, attempts=record.attempts if record and record.state is State.RUNNING else 0)
+            self._move(
+                issue, State.RUNNING, attempts=record.attempts if record and record.state is State.RUNNING else 0
+            )
             cursor = self.db.execute("INSERT INTO run (issue, started_at) VALUES (?, ?)", (issue, now.isoformat()))
         return Run(cursor.lastrowid, issue, now, {})
 
