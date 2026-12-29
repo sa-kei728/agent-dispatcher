@@ -107,15 +107,24 @@ When several changes are open at the same time and each one adds to the end of t
 
 ### Maintenance of the code
 
-Long functions, missing types, and values that are written twice come in with single changes that each look fine. A rule without a check does not stop them, so the CI should check what a tool can check. It does not do so yet: [#67](https://github.com/sa-kei728/agent-dispatcher/issues/67) adds the tools. Until then, check these rules when you review a change.
+Long functions, missing types, and values that are written twice come in with single changes that each look fine. A rule without a check does not stop them, so `scripts/check_code.py` checks the first three rules in the CI. Its settings are in `pyproject.toml`, and [D-67](decisions/D-67.md) has the reasons. Check the others when you review a change.
 
-- **Complexity:** a function has a complexity of 10 or less. The rule `C901` of Ruff decides. Do not cut up a function that reads well from top to bottom only to lower the number: keep it as an exception, with the reason next to it.
-- **Types:** new functions have types for their parameters and for what they return. Most of the older functions have none. #67 decides whether the tests are exempt.
-- **Style:** #67 sets up the formatter. Until then, write like the code around your change, and do not reformat other lines.
+- **Complexity:** a function has a complexity of 10 or less. The rule `C901` of Ruff decides. Do not cut up a function that reads well from top to bottom only to lower the number: keep it as an exception with `# noqa: C901` and the reason in the line of its `def`. The check does not see when such a function grows further, so look at that in the review.
+- **Types:** new functions have types for their parameters and for what they return. mypy checks `agent_dispatcher/` and `scripts/`, and not the tests. Most of the older functions have no types.
+- **Style:** `ruff format` decides, with lines of up to 120 characters, also in the tests. Run it before you commit. `# fmt: skip` keeps a table or a list that is easier to read as it is.
 - **One place for each value:** write a limit, a default, or a format once in the Python code. When a shell script or the file of the service needs the same value, add a test that fails when only one of them changes.
-- **Editor:** nothing has to be built before completion and "Go to definition" work. #67 adds the settings and the recommended extensions of the editor.
+- **Editor:** nothing has to be built before completion and "Go to definition" work. `.vscode/` has the settings, which format a file when you save it, and the recommended extensions.
 
-#67 also puts the old problems on a list. The check fails when the list would have to grow, and also when it can shrink, so that it stays true. Never add to the list to get a new change to pass. Do not mix the work on old problems into other changes.
+`scripts/type_errors.json` lists how many errors of each kind mypy finds in each file, from before there was a check. The check fails when there are more, and also when there are fewer, so that the list stays true. In the second case, write it again with `--update`. Never use that to get a new error to pass. Do not mix the work on old problems into other changes.
+
+The tools are only for the development. Install them once, in a folder of their own:
+
+```sh
+python3 -m venv ~/.cache/agent-dispatcher-dev/venv
+~/.cache/agent-dispatcher-dev/venv/bin/pip install -r scripts/requirements.txt
+~/.cache/agent-dispatcher-dev/venv/bin/python scripts/check_code.py
+~/.cache/agent-dispatcher-dev/venv/bin/ruff format .
+```
 
 ### Specifications of interfaces
 

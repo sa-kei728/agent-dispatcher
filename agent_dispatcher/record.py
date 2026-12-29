@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agent_dispatcher.redact import Rules  # noqa: E402
+from agent_dispatcher.redact import Rules
 
 LINE = 16 << 20  # a longer line is cut into parts, so that it does not fill the memory
 

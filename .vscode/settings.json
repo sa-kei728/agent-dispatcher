@@ -1,0 +1,8 @@
+{
+  // The tests add these folders to sys.path when they run, which an editor does not see.
+  "python.analysis.extraPaths": ["scripts", "tests"],
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true
+  }
+}

@@ -27,10 +27,11 @@ Agent Dispatcher picks approved GitHub issues of a repository, runs Claude Code 
 
 ## Commands
 
-Run the first two on Linux or WSL2, in the repository.
+Run the first three on Linux or WSL2, in the repository.
 
 - Check documents: `python3 scripts/check_docs.py`
 - Test: `python3 scripts/run_tests.py`. It runs the tests at the same time, and takes names of files, classes, or tests.
+- Check complexity, types, and format: `~/.cache/agent-dispatcher-dev/venv/bin/python scripts/check_code.py`. `docs/rules.md` says under "Maintenance of the code" how to install its tools and how to format.
 - Check the setup (from Windows): `wsl -d Ubuntu-24.04 -- bash -lc "exec 2>&1; command -v bwrap socat rg node srt claude; grep -l ^sk-ant-oat ~/.config/agent-dispatcher/claude-token"`. It prints seven paths. The last one is missing when the file holds something other than a token, such as the login code from the browser. Never print what is in the token file.
 - Check the plugin: `claude plugin list` shows `pstack@pstack-jp` as enabled.
 
@@ -44,7 +45,7 @@ Run the first two on Linux or WSL2, in the repository.
 - Leave an issue with the label `agent:ready`, and the pull request from its branch `agent/issue-<number>`, to the Agent Dispatcher. It starts an agent of its own for them, so your work would be done twice. Look at the labels before you start on an issue. You may comment, review, and merge as the other rules say, but do not commit to that branch, except to bring `main` in right before the merge, or open a second pull request. Take such an issue over only when the user asks for it, and remove the label first. This rule is not for the agent that the Dispatcher started for the issue.
 - Show who works on what. Before you start on an issue, read its labels and newest comments, and leave it alone when another agent has it. Put the label `agent:chat` on it, with a comment that names your session and the branch. Without an issue, do so on a draft pull request. Put `needs:user` on what waits for an answer of the user, and take it off when the answer is there. Put `user:todo` on an issue that only the user can do and that can wait, with a comment that starts with `人の作業:` and says what to do first and when it becomes possible. Do not start on such an issue. When you merge, say in a comment which session merged it, and what the user agreed to or that no question was needed. `docs/rules.md` says more under "Who works on what". This rule is not for the agent that the Dispatcher started for the issue.
 - Several changes are often open at the same time, so do not make each of them add to the same place of a file. Write each decision in a file of its own, `docs/decisions/D-<number>.md`, with the number of its issue and not the next free number. Do not add new decisions to `docs/decisions.md`. `docs/rules.md` says more under "Records of changes".
-- Keep the complexity of a function at 10 or less, give new functions types, and write each value in one place. The CI does not check this yet, so check it yourself. `docs/rules.md` says more under "Maintenance of the code".
+- Keep the complexity of a function at 10 or less, give new functions types, and write each value in one place. The CI checks the first two and the format, but not the last. `docs/rules.md` says more under "Maintenance of the code".
 - When you change what others use, such as a command, a setting, a file format, or the report of a Worker, change its document in `docs/interfaces/` in the same change. `docs/rules.md` lists the documents, and says more under "Specifications of interfaces".
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
 - When all open work waits for something outside the project, such as an answer, do not only report the wait. Review the requirements and propose what to do next, as step 7 of `.claude/skills/refine-requirements/SKILL.md` says.

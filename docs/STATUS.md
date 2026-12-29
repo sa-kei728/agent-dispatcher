@@ -238,12 +238,13 @@ WSL2のUbuntu 24.04で使います。pstackだけは、Claude Codeを使うPCに
 |---|---|---|---|
 | `bubblewrap`、`socat`、`ripgrep` | いつも | `sudo apt-get install bubblewrap socat ripgrep` | 開発者。パスワードが必要なため |
 | Node.js 22.12以降、`srt` 0.0.84、Claude Code | いつも | [Phase 0の準備](phase0.md#準備) | エージェント。開発者の了解を得てから |
+| RuffとmypyのPython環境 | コードの検査 | [コードの保守](ja/rules.md#コードの保守) | エージェント。開発者の了解を得てから |
 | Claudeのトークン | 本物のClaude Codeを動かすとき | [Phase 0の準備](phase0.md#準備) | 開発者。ブラウザーでのログインが必要なため |
 | `~/zephyrproject`とZephyr SDK | F05-5のテストと、Phase 4 | [runtime-inspectorのF01](https://github.com/sa-kei728/runtime-inspector-for-zephyr/blob/main/docs/features/F01-connection.md)の手順 | 開発者 |
 | GitHubのトークン | 本物のリポジトリで使うとき。`plan`だけなら読み取り、`run`には書き込みの権限 | [手順書の2](ja/install.md#2-対象リポジトリを加える) | 開発者。GitHubの画面で作るため |
 | pstackのプラグイン | いつでも。なくても作業はできる | [harness.md](ja/harness.md#導入) | 開発者 |
 
-今の開発PCには、すべてあります(2026-12-27)。GitHubのトークンは、`agent-dispatcher-test`のために作ったものです。Claudeのトークンの期限は、発行から1年です。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は有効で、Windowsの`.wslconfig`はありません。
+今の開発PCには、すべてあります(2026-12-29)。GitHubのトークンは、`agent-dispatcher-test`のために作ったものです。Claudeのトークンの期限は、発行から1年です。CPUは16、WSL2のメモリは15 GBです。ログアウト後もサービスを続ける設定(linger)は有効で、Windowsの`.wslconfig`はありません。
 
 ## 未解決事項
 

@@ -16,11 +16,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fake_github import REPOSITORY, TOKEN, FakeGitHub  # noqa: E402
+from fake_github import REPOSITORY, TOKEN, FakeGitHub
 
-from agent_dispatcher import cli, config  # noqa: E402
-from agent_dispatcher.shared import Shared, Told  # noqa: E402
-from agent_dispatcher.store import Store  # noqa: E402
+from agent_dispatcher import cli, config
+from agent_dispatcher.shared import Shared, Told
+from agent_dispatcher.store import Store
 
 CONFIG = f"""
 repository = "{REPOSITORY}"
