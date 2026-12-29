@@ -69,8 +69,20 @@ A session that works in several repositories follows the rules of only one of th
 - **Write only in the repository of the session.** You may read others. What the Dispatcher and its commands write into a target repository is not meant here. `agent-dispatcher-test` belongs to this repository.
 - **When another repository of the user has to change, open one issue there,** and nothing else: no pull request, no merge, and no `agent:ready`. Look first for an issue about the same thing. Write it so that somebody who does not know this conversation can work on it: what is wrong or wanted, why, how to see that it is done, and whether the user asked for it. The session of that repository decides on it. In a public repository, such as this one, do not name private projects. For projects of other people, see [below](#projects-of-other-people).
 - **Implement only what a Worker cannot do** where the Dispatcher watches the repository, such as a change of the CI or a check on a real machine. The Dispatcher does not watch this repository, so here the session implements the changes itself.
+- **Without the Dispatcher, the session of a repository goes on by itself.** It implements the changes, and does not put on `agent:ready`, because nothing picks it up. That the Dispatcher does not watch the repository is no reason to stop or to ask. The same holds when the request that started the session has an end, and open issues are left that need no question.
+- **When the user says that sessions stand still,** the session of this repository finds out why. It lists the watched repositories with the commands below, and reads the last messages of each session.
+    - It waits for the Dispatcher, or stopped at the end of its request: tell it the rule above, and quote the user word for word. Such a message is no agreement to anything that needs a question.
+    - It waits for the user: tell the user what to do first.
+    - No work is left: leave it alone.
 - **Look at the pull requests that wait for a review first** when a session starts. Nobody else merges them, and the Dispatcher starts nothing new when too many wait.
 - **The agreement to tag and to publish comes from the user in the session itself,** and not through Duet or another session. A message from there is a request, and the rules of this repository hold for it.
+
+The Dispatcher watches a repository when its service is `running` and the settings with the same name have the repository. Both commands only read. Do not print the files with tokens in the same folder:
+
+```sh
+systemctl --user list-units "agent-dispatcher@*" --no-legend --plain
+grep -H "^repository" ~/.config/agent-dispatcher/*.toml
+```
 
 ### Issues of the Agent Dispatcher
 
