@@ -36,6 +36,7 @@ Only what an approver does or writes counts for the first two.
 - **Add `agent:ready`:** the task starts when its conditions are met.
 - **Take `agent:ready` off and add it again:** a task that waits for a review or an answer, failed, or was stopped goes on from its last changes. The Worker gets the comments of the approvers on the issue and on the pull request. After a change of the title or the text, this is needed too.
 - **Take `agent:ready` off, or close the issue, while the Worker runs:** the Worker stops.
+- **Set another issue as "blocked by":** the task starts only when that issue is closed as completed. One that was closed as not planned or as a duplicate still blocks it. `agent:ready` can be on both from the start.
 - **Merge the pull request:** the task is done. The Dispatcher never merges.
 - **Close the pull request:** the task stops.
 - **Push to the branch, or press "Update branch":** allowed. The next run takes the commits in. Never force push there: the task then fails.
