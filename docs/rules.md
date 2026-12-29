@@ -307,10 +307,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `95a1a54`
+Taken in up to this commit of the template: `154cf9d`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/95a1a54...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/154cf9d...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
