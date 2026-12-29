@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| 状態 | 作業中 |
+| 状態 | 完了 |
 | 対応する要求 | REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-012, REQ-013, REQ-014, REQ-048, REQ-049, REQ-070 |
-| テスト | `tests/test_f02_worker.py`、`tests/test_f04_operation.py`(F02-3からF02-5、F02-10)、`tests/test_f02_real_claude.py`(F02-1。`REAL_CLAUDE=1`のときだけ、本物のClaude Codeで動く) |
+| テスト | `tests/test_f02_worker.py`、`tests/test_f04_operation.py`(F02-3からF02-5、F02-10、F02-11)、`tests/test_f03_results.py`(F02-12)、`tests/test_f02_real_claude.py`(F02-1。`REAL_CLAUDE=1`のときだけ、本物のClaude Codeで動く) |
 
 ## 目的
 
@@ -40,7 +40,7 @@ Workerに渡すファイルと環境、指示の内容、Workerが残すもの�
 - 上限の10分前を過ぎたら、新しいことを始めずに報告させます。上限が20分より短いときは、上限の半分を過ぎたときです。
 - 指示に書いても、Workerが必ず従うとは限りません。上限での停止は、これまでどおりsystemdが行います。
 
-初めての実行と続きの作業では、`.github/workflows/`の下を変えないように伝えます。変えたブランチは、GitHubにpushを断られるためです([D-94](../decisions/D-94.md))。まだ実装していません([#94](https://github.com/sa-kei728/agent-dispatcher/issues/94))。
+初めての実行と続きの作業では、`.github/workflows/`の下を変えないように伝えます。変えたブランチは、GitHubにpushを断られるためです([D-94](../decisions/D-94.md))。
 
 - 受け入れ条件を満たすのにその変更が要るなら、作業をやめて`needs_decision`を報告させます。`questions`には、どのファイルをどう変える必要があるかを書かせます。
 - なくても受け入れ条件を満たせるなら、変えずに作業を終え、`follow_ups`に書かせます。

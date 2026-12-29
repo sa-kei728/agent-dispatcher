@@ -44,6 +44,7 @@ The instructions are in Japanese. They ask the Worker to:
 - check the acceptance criteria before anything else, follow the rules of the repository, implement, test, and commit everything to the branch
 - wait for nobody, because nobody answers: neither with a question, nor with the suggestion of a skill that starts many agents
 - stop and report `needs_decision` when a requirement or an acceptance criterion would have to change its meaning, or when the developer has to decide
+- change nothing under `.github/workflows/`, because GitHub refuses the push. When the acceptance criteria need such a change, report `needs_decision`, and say which file has to change and how. When they do not, finish without it, and write it into `follow_ups`
 - write the pull request, what it did not check, and what else it found, into the [report](#report)
 - commit before long tests, start nothing new from 10 minutes before the time limit on (with a limit below 20 minutes, from its half on), and report what is there. The instructions name the start of this run, [`limits.task_minutes`](configuration.md#limits), and the end
 
@@ -54,7 +55,8 @@ Some starts add to that:
 | The task ran before | Look at the changes that are already in the branch. The newest default branch is `origin/<default branch>`: take it in when it conflicts. Do not rewrite commits |
 | The branch moved on GitHub, and the Dispatcher could not merge it | Merge `origin/agent/issue-<number>` before any other work |
 | There is a pull request with a review | Add commits that answer `review.md` |
-| The Worker was interrupted | Only this: go on in the same session, with the same instructions and the same form of the report, and the times of the new run |
+| The last commits that the Dispatcher took changed workflows | The names of the files. Remove the change before any other work, also from the commits in between. Only for this, commits that are not on GitHub may be made again. When the change is needed, merge `origin/<default branch>` if it is there, and report `needs_decision` if not |
+| The Worker was interrupted | Only this: go on in the same session, with the same instructions and the same form of the report, and the times of the new run. The row about workflows holds here too |
 
 ## What a Worker leaves behind
 
@@ -63,6 +65,7 @@ With the outcome `done`, the Dispatcher looks at the branch, and not only at the
 - The branch has at least one new commit.
 - Nothing is left that is not committed.
 - The commits that were already pushed are still in it.
+- No commit of the task changes a file under `.github/workflows/`, not even when a later one takes the change back. What only comes from GitHub with a merge does not count.
 
 With another outcome, everything stays in the work folder for the next run.
 

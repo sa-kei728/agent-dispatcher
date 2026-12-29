@@ -13,7 +13,7 @@ from agent_dispatcher.publish import Publisher, wait
 from agent_dispatcher.shared import STOP, Shared, Told
 from agent_dispatcher.store import Kind, State
 from agent_dispatcher.tasks import CHAT, READY, branch_name, make_plan
-from agent_dispatcher.worker import AGAIN, GO_ON, MOVED, NEWS, PROMPT, REVIEW, TIME, IsolationError, Outcome, times
+from agent_dispatcher.worker import AGAIN, GO_ON, MOVED, NEWS, PROMPT, REMOVE, REVIEW, TIME, IsolationError, Outcome, times
 from agent_dispatcher.workspace import ChangesError, WorkspaceError
 
 
@@ -73,6 +73,10 @@ class Dispatcher:
         names = {"number": issue.number, "folder": folder, "branch": branch_name(issue.number), "default": snapshot.default_branch}
         review = self.github.pull(record.pull, self.config.approvers)[1] if record and record.pull else None
         parts = [GO_ON] if session else [PROMPT, AGAIN if record else "", MOVED if moved else "", REVIEW if review else ""]
+        workflows = self.workspaces.own_workflows(issue.number)
+        if workflows:  # also for a session that goes on, until the Dispatcher saw that they are gone
+            parts.append(REMOVE)
+            names["workflows"] = "、".join(workflows)
         names |= times(datetime.now().astimezone(), self.config.limits.task_minutes)  # the Worker starts right after this
         texts = {
             "issue.md": f"# {issue.title}\n\n{issue.body}\n",

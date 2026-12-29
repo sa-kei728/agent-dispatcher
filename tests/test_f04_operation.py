@@ -1,4 +1,4 @@
-"""F04, F02-3 to F02-5, F02-10, F06-7, F06-9 and F06-10: what the developer sees, and what happens when something goes wrong."""
+"""F04, F02-3 to F02-5, F02-10, F02-11, F06-7, F06-9 and F06-10: what the developer sees, and what happens when something goes wrong."""
 
 import json
 import os
@@ -250,6 +250,18 @@ class OperationTest(Base):
     def test_f02_10_a_short_limit_leaves_half_of_it(self):
         found = times(datetime(2026, 1, 1, tzinfo=UTC), 1)
         self.assertEqual((found["end"], found["wrap_up"]), ("2026-01-01T00:01:00+00:00", "2026-01-01T00:00:30+00:00"))
+
+    def test_f02_11_the_worker_leaves_the_workflows_alone(self):
+        self.github.add(1)
+        self.behaviour({1: {"report": {"outcome": "failed"}}})
+        for prepare, again in ((lambda: None, False), (lambda: self.command("retry", "1"), True)):
+            prepare()
+            self.once()
+            prompt = (self.state / "input/1/prompt.txt").read_text(encoding="utf-8")
+            self.assertEqual("この作業は続きです" in prompt, again)
+            (rule,) = [line for line in prompt.splitlines() if ".github/workflows/の下のファイルを変えない" in line]
+            self.assertRegex(rule, "受け入れ条件.*needs_decision.*questions.*要らないとき.*follow_ups")
+            self.until(1, "失敗")
 
     def test_f04_6_github_fails_while_publishing(self):
         self.github.add(1)
