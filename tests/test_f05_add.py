@@ -197,10 +197,8 @@ class AddTest(CommandTest):
         self.assertIn("NG 隔離: 壊れている", out)
 
     def test_the_labels_are_those_of_the_rules(self) -> None:
-        for name in ("docs/rules.md", "docs/ja/rules.md"):
-            text = (ROOT / name).read_text(encoding="utf-8")
-            found = re.findall('^gh label create "(.*?)" --color (\\w+) --description "(.*?)"', text, re.MULTILINE)
-            self.assertEqual([add.Label(*label) for label in found], list(add.LABELS[-3:]))
+        settings = json.loads((ROOT / ".github/repository-settings.json").read_text(encoding="utf-8"))
+        self.assertEqual([add.Label(**label) for label in settings["labels"]], list(add.LABELS[-3:]))
 
     def test_the_ci_installs_the_same_srt(self) -> None:
         text = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
