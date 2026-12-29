@@ -32,13 +32,14 @@ HOW = {
     "srt": f"npm install --global --prefix ~/.local --before {SRT_BEFORE} @anthropic-ai/sandbox-runtime@{'.'.join(map(str, MINIMUM['srt']))}",
     "claude": "curl -fsSL https://claude.ai/install.sh | bash",
 } | {name: f"sudo apt-get install {package}" for name, package in PROGRAMS.items()}
-# The Dispatcher reads the first four. The agents in chat sessions use the last two.
+# The Dispatcher reads the first four. The agents in chat sessions use the last three.
 LABELS = (
     Label(READY, "0E8A16", "Approved for the Agent Dispatcher"),
     Label(HIGH, "B60205", "Starts before the other issues"),
     Label(LOW, "C2E0C6", "Starts after the other issues"),
     Label(CHAT, "1D76DB", "An agent in a chat session works on it"),
     Label("needs:user", "D93F0B", "Waits for an answer of the user"),
+    Label("user:todo", "FBCA04", "Only the user can do it, and it can wait"),
 )
 
 

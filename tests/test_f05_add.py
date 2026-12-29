@@ -119,7 +119,7 @@ class AddTest(CommandTest):
         code, out, err = self.command("add", REPOSITORY)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(self.files(), before)
-        self.assertEqual(self.github.labels, ["Agent:Ready", "needs:user", "priority:high", "priority:low", "agent:chat"])
+        self.assertEqual(self.github.labels, ["Agent:Ready", "needs:user", "priority:high", "priority:low", "agent:chat", "user:todo"])
         self.typed, writes = ["y"], len(self.writes())
         self.assertIn("作るものはありません", self.command("add", REPOSITORY)[1])
         self.assertEqual((self.files(), len(self.writes())), (before, writes))
@@ -181,6 +181,12 @@ class AddTest(CommandTest):
             code, out, _ = self.command("add", REPOSITORY)
         self.assertEqual((code, self.systemctl.mock_calls), (1, []))
         self.assertIn("NG 隔離: 壊れている", out)
+
+    def test_the_labels_are_those_of_the_rules(self) -> None:
+        for name in ("docs/rules.md", "docs/ja/rules.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            found = re.findall('^gh label create "(.*?)" --color (\\w+) --description "(.*?)"', text, re.MULTILINE)
+            self.assertEqual([add.Label(*label) for label in found], list(add.LABELS[-3:]))
 
     def test_the_ci_installs_the_same_srt(self) -> None:
         text = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
