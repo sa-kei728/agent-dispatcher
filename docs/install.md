@@ -55,7 +55,7 @@ It asks for what is missing, then shows what it will make, and changes nothing b
   - Claude: the token that `claude setup-token` prints in another terminal. It starts with `sk-ant-oat`. All repositories use the same one, so the command asks only the first time.
 - **The verification command**, which checks the changes of a Worker, such as the tests of the repository. You can leave it empty and write it into the configuration later.
 - **The configuration.** Only issues that the account of the GitHub token approves are worked on, until you add other approvers.
-- **The labels** that the repository does not have: `agent:ready`, `priority:high`, `priority:low`, `agent:chat`, and `needs:user`. The agents in chat sessions use the last two, as [Who works on what](rules.md#who-works-on-what) says.
+- **The labels** that the repository does not have: `agent:ready`, `priority:high`, `priority:low`, `agent:chat`, `needs:user`, and `user:todo`. The agents in chat sessions use the last three, as [Who works on what](rules.md#who-works-on-what) says.
 
 Then it runs `check`, shows the plan, and starts the service. From then on, issues with `agent:ready` start. When a check fails, it does not start the service. Correct what it names, and run the same command again: it keeps every file and label that exists, and makes only the rest.
 

@@ -18,7 +18,7 @@ The token is a fine-grained token for the target repository only.
 
 ## Labels
 
-The Dispatcher reads these labels of an issue. It never puts a label on an issue, or takes one off. Only the command `add` creates labels in the repository: those of the table that are missing, and `needs:user`, after the developer agreed. It never changes one that exists.
+The Dispatcher reads these labels of an issue. It never puts a label on an issue, or takes one off. Only the command `add` creates labels in the repository: those of the table, `needs:user`, and `user:todo`, as far as they are missing, after the developer agreed. It never changes one that exists.
 
 | Label | Meaning |
 |---|---|
