@@ -9,3 +9,11 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]

@@ -1,0 +1,63 @@
+{
+  "agent_dispatcher/cli.py": {
+    "no-untyped-def": 30,
+    "operator": 1
+  },
+  "agent_dispatcher/config.py": {
+    "no-untyped-def": 17,
+    "var-annotated": 1
+  },
+  "agent_dispatcher/github.py": {
+    "no-untyped-def": 19,
+    "var-annotated": 1
+  },
+  "agent_dispatcher/loop.py": {
+    "no-untyped-def": 22
+  },
+  "agent_dispatcher/probe.py": {
+    "no-untyped-def": 8
+  },
+  "agent_dispatcher/publish.py": {
+    "no-untyped-def": 14
+  },
+  "agent_dispatcher/record.py": {
+    "no-untyped-def": 3
+  },
+  "agent_dispatcher/redact.py": {
+    "no-untyped-def": 5
+  },
+  "agent_dispatcher/shared.py": {
+    "assignment": 1,
+    "attr-defined": 1,
+    "operator": 1,
+    "union-attr": 2
+  },
+  "agent_dispatcher/store.py": {
+    "arg-type": 1,
+    "call-arg": 1,
+    "no-untyped-def": 27,
+    "union-attr": 15
+  },
+  "agent_dispatcher/tasks.py": {
+    "no-untyped-def": 5,
+    "union-attr": 1
+  },
+  "agent_dispatcher/worker.py": {
+    "index": 5,
+    "list-item": 1,
+    "misc": 1,
+    "no-untyped-def": 29,
+    "var-annotated": 1
+  },
+  "agent_dispatcher/workspace.py": {
+    "no-untyped-def": 27
+  },
+  "scripts/check_docs.py": {
+    "assignment": 1,
+    "no-untyped-def": 11,
+    "var-annotated": 2
+  },
+  "scripts/run_tests.py": {
+    "no-untyped-def": 3
+  }
+}

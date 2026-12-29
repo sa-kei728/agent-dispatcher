@@ -481,7 +481,7 @@ def read_usage(event: dict[str, Any], ended: datetime) -> dict[str, Told]:
     }
 
 
-def read_outcome(end, output, limits):
+def read_outcome(end, output, limits):  # noqa: C901  # one branch for each way in which a Worker ends
     """Turn the end of a unit and its output into the next step. Does not trust the output to be complete."""
     last, usage, session, until = {}, {}, None, None
     if output.exists():

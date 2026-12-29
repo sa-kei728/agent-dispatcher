@@ -42,7 +42,7 @@ class Lock:
 
     def __init__(self, folder):
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.file = open(folder / "lock", "w", encoding="utf-8")  # noqa: SIM115  # stays open while the Dispatcher runs
+        self.file = open(folder / "lock", "w", encoding="utf-8")  # stays open while the Dispatcher runs
 
     def _get(self, kind):
         try:

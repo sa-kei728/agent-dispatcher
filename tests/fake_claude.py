@@ -16,11 +16,11 @@ def out(**event):
     print(json.dumps(event), flush=True)
 
 
-def main():
+def main():  # noqa: C901  # one branch for each thing that a test can ask for
     if "--version" in sys.argv:
         print(f"{SETTINGS.get('version', '2.1.358')} (Claude Code)")
         return 0
-    prompt = sys.argv[sys.argv.index("-p") + 1]
+    assert "-p" in sys.argv, "without it, the real one waits for input"
     notes = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "arguments"  # so that a resumed session knows its issue
     with open(notes, "a", encoding="utf-8") as file:
         file.write(json.dumps(sys.argv[1:]) + "\n")
