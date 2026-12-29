@@ -103,8 +103,12 @@ class Shared:
             now = datetime.now(UTC)
             for name, value, at in told:
                 at = min(datetime.fromisoformat(at), now)
-                kept = db.execute("SELECT recorded_at FROM latest WHERE token_file = ? AND name = ?", (self.token_file, name)).fetchone()
-                if kept and at <= datetime.fromisoformat(kept[0]) <= now:  # a time in the future says nothing: the clock was wrong
+                kept = db.execute(
+                    "SELECT recorded_at FROM latest WHERE token_file = ? AND name = ?", (self.token_file, name)
+                ).fetchone()
+                if (
+                    kept and at <= datetime.fromisoformat(kept[0]) <= now
+                ):  # a time in the future says nothing: the clock was wrong
                     continue
                 row = (self.token_file, name, json.dumps(value, ensure_ascii=False), at.isoformat(), self.repository)
                 db.execute("INSERT OR REPLACE INTO latest VALUES (?, ?, ?, ?, ?)", row)
@@ -120,7 +124,9 @@ class Shared:
                 yield None
                 return
             # Not "ro" for reading: after a crash in the middle of a change, SQLite must be able to take that change back.
-            with contextlib.closing(sqlite3.connect(f"{self.path.as_uri()}?mode=rw", uri=True, timeout=WAIT_SECONDS, isolation_level=None)) as db:
+            with contextlib.closing(
+                sqlite3.connect(f"{self.path.as_uri()}?mode=rw", uri=True, timeout=WAIT_SECONDS, isolation_level=None)
+            ) as db:
                 db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
                 empty = self._is_empty(db)
                 if write and empty:

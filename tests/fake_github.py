@@ -138,7 +138,10 @@ class FakeGitHub:
         if "viewer {" in query:
             return {"data": {"viewer": {"login": VIEWER}}}
         if f"{variables['owner']}/{variables['name']}" != self.repository:
-            return {"data": {"repository": None}, "errors": [{"type": "NOT_FOUND", "message": "Could not resolve to a Repository"}]}
+            return {
+                "data": {"repository": None},
+                "errors": [{"type": "NOT_FOUND", "message": "Could not resolve to a Repository"}],
+            }
         opened = [issue for issue in self.issues.values() if issue["state"] == "OPEN"]
         if "pullRequest(number" in query:
             pull = next(pull for pull in self.pulls if pull["number"] == variables["number"])
@@ -146,7 +149,11 @@ class FakeGitHub:
             found = {"pullRequest": {"state": pull["state"], "reviewThreads": self.page(threads, variables, 100),
                                      "reviews": connection(pull["reviews"]), "comments": connection(pull["comments"])}}  # fmt: skip
         elif "headRefName: $head" in query:
-            pulls = [self.pull_node(pull) for pull in self.pulls if pull["head"] == variables["head"] and pull["state"] == "OPEN"]
+            pulls = [
+                self.pull_node(pull)
+                for pull in self.pulls
+                if pull["head"] == variables["head"] and pull["state"] == "OPEN"
+            ]
             found = {"id": "repository", "pullRequests": connection(pulls),
                      "issueTypes": {"nodes": [{"id": f"type-{name}", "name": name} for name in ("Bug", "Feature", "Task")]}}  # fmt: skip
         elif "comments(" in query:
@@ -172,7 +179,9 @@ class FakeGitHub:
                 return {"data": None, "errors": [{"type": "UNPROCESSABLE", "message": "Head ref must be a branch"}]}
             if any(pull["head"] == values["headRefName"] and pull["state"] == "OPEN" for pull in self.pulls):
                 return {"data": None, "errors": [{"type": "UNPROCESSABLE", "message": "A pull request already exists"}]}
-            pull = self.add_pull(values["headRefName"], body=values["body"], title=values["title"], base=values["baseRefName"])
+            pull = self.add_pull(
+                values["headRefName"], body=values["body"], title=values["title"], base=values["baseRefName"]
+            )
             return {"data": {"createPullRequest": {"pullRequest": {"number": pull["number"]}}}}
         if "updatePullRequest(" in query:
             pull = next(pull for pull in self.pulls if f"pull-{pull['number']}" == values["pullRequestId"])
@@ -183,7 +192,10 @@ class FakeGitHub:
             return {"data": {"addComment": {"subject": {"id": values["subjectId"]}}}}
         if "createLabel(" in query:
             if not self.may_create_labels:
-                return {"data": None, "errors": [{"type": "FORBIDDEN", "message": "Resource not accessible by personal access token"}]}
+                return {
+                    "data": None,
+                    "errors": [{"type": "FORBIDDEN", "message": "Resource not accessible by personal access token"}],
+                }
             assert values["name"] not in self.labels and len(values["color"]) == 6, values
             self.labels.append(values["name"])
             return {"data": {"createLabel": {"label": {"name": values["name"]}}}}

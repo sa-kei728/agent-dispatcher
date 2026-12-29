@@ -41,7 +41,9 @@ def main():
     child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              preexec_fn=lambda: signal.signal(signal.SIGTERM, signal.SIG_DFL))  # fmt: skip
     streams = ((child.stdout, "output"), (child.stderr, "error"))
-    threads = [threading.Thread(target=keep, args=(stream, folder / name, rules), daemon=True) for stream, name in streams]
+    threads = [
+        threading.Thread(target=keep, args=(stream, folder / name, rules), daemon=True) for stream, name in streams
+    ]
     for thread in threads:
         thread.start()
     code = child.wait()

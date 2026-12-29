@@ -28,7 +28,9 @@ OVERLOADED = {"error": "API Error: 529 Overloaded", "error_type": "overloaded_er
 class Base(SandboxTest):
     def later(self):
         """Let the time pass that a task waits for."""
-        self.store().db.execute("UPDATE task SET wake_at = ? WHERE wake_at IS NOT NULL", (datetime.now(UTC).isoformat(),))
+        self.store().db.execute(
+            "UPDATE task SET wake_at = ? WHERE wake_at IS NOT NULL", (datetime.now(UTC).isoformat(),)
+        )
 
     def approve_again(self, number):
         self.github.unlabel(number)
@@ -99,7 +101,8 @@ class SystemdTest(CommandTest):
         self.started = self.home / "logs/unit.txt"  # systemd makes it when it starts a Worker
         program = self.home / "bin/systemctl"
         program.parent.mkdir()
-        program.write_text(f"""#!/bin/sh
+        program.write_text(
+            f"""#!/bin/sh
 echo "$*" >> {self.calls}
 if [ -s {self.failures} ]; then
     head -1 {self.failures} | grep -q started && touch {self.started}
@@ -108,7 +111,9 @@ if [ -s {self.failures} ]; then
     exit 1
 fi
 echo active
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         program.chmod(0o755)
         shutil.copy(program, program.with_name("systemd-run"))
         for patch in (mock.patch.dict(os.environ, PATH=f"{program.parent}:{os.environ['PATH']}"),
@@ -123,7 +128,9 @@ echo active
         self.failures.write_text("x\nx\n", encoding="utf-8")
         self.calls.unlink()
         self.workers.stop(1)
-        self.assertEqual([line.split()[1] for line in self.calls.read_text(encoding="utf-8").splitlines()], ["stop"] * 3)
+        self.assertEqual(
+            [line.split()[1] for line in self.calls.read_text(encoding="utf-8").splitlines()], ["stop"] * 3
+        )
 
     def test_a_lasting_failure_of_systemd_is_reported(self):
         self.failures.write_text("x\n" * 100, encoding="utf-8")
@@ -186,7 +193,9 @@ class OperationTest(Base):
         self.once()
         self.assertTrue(self.is_active(1))
         self.assertEqual(json.loads(self.command("status", "--json")[1])["chat"], [1, 2])
-        self.assertIn("agent:chatが付いている(新しく始めない。動いているものは続ける): #1、#2", self.command("status")[1])
+        self.assertIn(
+            "agent:chatが付いている(新しく始めない。動いているものは続ける): #1、#2", self.command("status")[1]
+        )
         self.until(1, "レビュー待ち")
         self.assertNotIn(2, self.tasks())
         self.github.unlabel(2, "agent:chat")
@@ -236,7 +245,9 @@ class OperationTest(Base):
             before = datetime.now(UTC).replace(microsecond=0)
             self.once()
             prompts.append(prompt := (self.state / "input/1/prompt.txt").read_text(encoding="utf-8"))
-            start, limit, end = re.search(r"この回は(\S+)に始まり、(\d+)分の上限で、(\S+)に強制終了される", prompt).groups()
+            start, limit, end = re.search(
+                r"この回は(\S+)に始まり、(\d+)分の上限で、(\S+)に強制終了される", prompt
+            ).groups()
             self.assertEqual(int(limit), minutes)
             self.assertTrue(before <= datetime.fromisoformat(start) <= datetime.now(UTC), start)
             self.assertEqual(datetime.fromisoformat(end) - datetime.fromisoformat(start), timedelta(minutes=minutes))
@@ -330,13 +341,18 @@ class OperationTest(Base):
             run.kill()
             run.wait()
             kills += 1
-            for number, task in self.tasks().items():  # the only state that needs a person, when the start was cut in two
+            for (
+                number,
+                task,
+            ) in self.tasks().items():  # the only state that needs a person, when the start was cut in two
                 if task["state"] == "要確認":
                     self.assertEqual(self.calls(number), 0)
                     self.command("retry", str(number))
         self.assertGreater(kills, 2)
         self.assertEqual([self.calls(number) for number in numbers], [1, 1, 1])
-        self.assertEqual(sorted(pull["head"] for pull in self.github.pulls), [f"agent/issue-{number}" for number in numbers])
+        self.assertEqual(
+            sorted(pull["head"] for pull in self.github.pulls), [f"agent/issue-{number}" for number in numbers]
+        )
         titles = [issue["title"] for issue in self.github.issues.values() if issue["title"].startswith("found")]
         self.assertEqual(sorted(titles), [f"found by {number}" for number in numbers])
 
@@ -346,7 +362,11 @@ class OperationTest(Base):
         self.once()
         self.github.add(2)
         answer = self.github.change_answer
-        for change, status in ((lambda _: b"", None), (lambda found: json.dumps(found).encode()[:-20], None), (answer, 502)):
+        for change, status in (
+            (lambda _: b"", None),
+            (lambda found: json.dumps(found).encode()[:-20], None),
+            (answer, 502),
+        ):
             self.github.change_answer, self.github.status = change, status
             self.assertIn("GitHubの確認を途中でやめました", self.once())
             self.assertEqual((list(self.tasks()), self.is_active(1)), ([1], True))
@@ -377,7 +397,9 @@ class OperationTest(Base):
         self.assertTrue(self.is_active(3))
         self.let_end(3)
         self.once()
-        self.assertEqual([(self.tasks()[n]["state"], self.tasks()[n]["kind"]) for n in (1, 2)], [("停止", "許可の取り消し")] * 2)
+        self.assertEqual(
+            [(self.tasks()[n]["state"], self.tasks()[n]["kind"]) for n in (1, 2)], [("停止", "許可の取り消し")] * 2
+        )
         self.github.label(2)
         self.behaviour()
         self.until(2, "レビュー待ち")
@@ -494,7 +516,12 @@ class LimitTest(Base):
     def test_f06_9_the_share_of_the_limit(self):
         self.write_config(self.config + "stop_at_5h_percent = 90\nstop_at_week_percent = 80\n")
         reset, number = time.time() + 3600, 0
-        for name, share, starts in (("five_hour", 0.89, True), ("seven_day", 0.79, True), ("five_hour", 0.9, False), ("seven_day", 0.8, False)):
+        for name, share, starts in (
+            ("five_hour", 0.89, True),
+            ("seven_day", 0.79, True),
+            ("five_hour", 0.9, False),
+            ("seven_day", 0.8, False),
+        ):
             with self.subTest(name, share=share):
                 self.shared().forget(WINDOWS)
                 self.store().db.execute("DELETE FROM task")

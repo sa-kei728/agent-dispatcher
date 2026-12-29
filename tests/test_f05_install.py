@@ -33,7 +33,9 @@ class InstallTest(CommandTest):
         sources = self.home / "sources/agent_dispatcher"
         sources.mkdir(parents=True)
         (sources / "__init__.py").write_text("raise SystemExit('the sources')", encoding="utf-8")
-        run = subprocess.run([self.home / ".local/bin/agent-dispatcher", "status"], cwd=sources.parent, capture_output=True, text=True)
+        run = subprocess.run(
+            [self.home / ".local/bin/agent-dispatcher", "status"], cwd=sources.parent, capture_output=True, text=True
+        )
         self.assertEqual((run.returncode, "動いていません" in run.stdout), (0, True), run.stderr)
 
     @unittest.skipUnless(shutil.which("systemd-analyze"), "no systemd here")
@@ -54,11 +56,12 @@ class InstallTest(CommandTest):
         self.assertEqual(blocks[0], blocks[1])
         self.assertGreater(len(blocks[0]), 8)
 
-
     def test_f05_1_ci_runs_every_test_on_ubuntu_24_04(self):
         text = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"runs-on: (.*)", text), ["ubuntu-24.04"])
-        self.assertRegex(text, r'run: python3 scripts/run_tests\.py\n +env:\n +REQUIRE_SANDBOX: "1"')  # no names, and no skipping
+        self.assertRegex(
+            text, r'run: python3 scripts/run_tests\.py\n +env:\n +REQUIRE_SANDBOX: "1"'
+        )  # no names, and no skipping
 
 
 class TerminalTest(SandboxTest):
@@ -67,7 +70,11 @@ class TerminalTest(SandboxTest):
         self.github.add(1)
         terminal, inside = pty.openpty()
         dispatcher = subprocess.Popen(
-            ["setsid", "--ctty", sys.executable, "-m", "agent_dispatcher", "run"], cwd=ROOT, stdin=inside, stdout=inside, stderr=inside
+            ["setsid", "--ctty", sys.executable, "-m", "agent_dispatcher", "run"],
+            cwd=ROOT,
+            stdin=inside,
+            stdout=inside,
+            stderr=inside,
         )
         self.addCleanup(dispatcher.wait)
         self.addCleanup(dispatcher.kill)
@@ -106,7 +113,11 @@ class OtherRepositoryTest(SandboxTest):
                 self.assertEqual(code, 0, err)
                 return out
 
-            self.addCleanup(subprocess.run, ["systemctl", "--user", "stop", "agent-dispatcher-someone--other-*"], capture_output=True)
+            self.addCleanup(
+                subprocess.run,
+                ["systemctl", "--user", "stop", "agent-dispatcher-someone--other-*"],
+                capture_output=True,
+            )
             command("run", "--once")
             self.assertNotIn("#3", command("status"))  # one Worker at a time
             for _ in range(100):
@@ -119,7 +130,9 @@ class OtherRepositoryTest(SandboxTest):
         self.assertEqual((self.github.requests, other.pulls[0]["head"]), ([], "agent/issue-2"))
 
 
-@unittest.skipUnless("TARGET_REPOSITORY" in os.environ, "set TARGET_REPOSITORY to a clone of runtime-inspector-for-zephyr")
+@unittest.skipUnless(
+    "TARGET_REPOSITORY" in os.environ, "set TARGET_REPOSITORY to a clone of runtime-inspector-for-zephyr"
+)
 class ZephyrTest(SandboxTest):
     """F05-5 on a computer that has ~/zephyrproject. Takes minutes."""
 
@@ -141,7 +154,9 @@ class ZephyrTest(SandboxTest):
         self.assertEqual(task["state"], "レビュー待ち", f"{task} {out[-3000:]}")
         skipped = [line for line in out.splitlines() if "... skipped" in line]
         print(re.search(r"Ran \d+ tests in .*", out)[0], *skipped, sep="\n")
-        self.assertFalse([line for line in skipped if re.search("zephyr|west|sdk|qemu", line.split("skipped")[1], re.IGNORECASE)])
+        self.assertFalse(
+            [line for line in skipped if re.search("zephyr|west|sdk|qemu", line.split("skipped")[1], re.IGNORECASE)]
+        )
         self.assertEqual(TOKEN in out, False)
 
 

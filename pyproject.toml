@@ -1,0 +1,5 @@
+# Settings of the tools for the development. The Dispatcher itself needs no build and no package.
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"

@@ -57,7 +57,10 @@ class PlanTest(CommandTest):
         self.assertEqual(self.plan(), ([], {1: "依存待ち: #2", 2: "依存待ち: #1"}))
 
     def test_f01_7_changes_after_the_approval(self):
-        changes = {"body": lambda: self.github.edit(1, CRITERIA + "追加"), "title": lambda: self.github.rename(1, "別の題名")}
+        changes = {
+            "body": lambda: self.github.edit(1, CRITERIA + "追加"),
+            "title": lambda: self.github.rename(1, "別の題名"),
+        }
         for name, change in changes.items():
             with self.subTest(name):
                 self.github.add(1)

@@ -38,7 +38,9 @@ def main():
     if "rejected" in todo:
         out(type="rate_limit_event", rate_limit_info={"status": "rejected"} | todo["rejected"], **at)
     if "shell" not in todo and not todo.get("error"):  # like a Worker that does its task
-        todo["shell"] = f"echo {issue[1] if issue else 0} >> work.txt && git add work.txt && git commit --quiet --message=work"
+        todo["shell"] = (
+            f"echo {issue[1] if issue else 0} >> work.txt && git add work.txt && git commit --quiet --message=work"
+        )
     if "shell" in todo:
         done = subprocess.run(["bash", "-c", todo["shell"]], capture_output=True, text=True)
         out(type="shell", stdout=done.stdout, stderr=done.stderr, code=done.returncode)
@@ -53,11 +55,27 @@ def main():
     if todo.get("silent"):
         return 0
     error = todo.get("error")
-    report = {"outcome": "done", "summary": "した", "pull_request": None, "questions": [], "unverified": [], "follow_ups": []}
-    result = {"type": "result", "subtype": "success", "is_error": bool(error), "result": error or "", "duration_ms": 1000}
+    report = {
+        "outcome": "done",
+        "summary": "した",
+        "pull_request": None,
+        "questions": [],
+        "unverified": [],
+        "follow_ups": [],
+    }
+    result = {
+        "type": "result",
+        "subtype": "success",
+        "is_error": bool(error),
+        "result": error or "",
+        "duration_ms": 1000,
+    }
     result |= {"api_error_type": todo.get("error_type")} if error else {}
     if not todo.get("no_numbers"):
-        result |= {"total_cost_usd": 0.5, "usage": {"input_tokens": 10, "cache_read_input_tokens": 200, "output_tokens": 5}}
+        result |= {
+            "total_cost_usd": 0.5,
+            "usage": {"input_tokens": 10, "cache_read_input_tokens": 200, "output_tokens": 5},
+        }
     if not error:
         result["structured_output"] = report | todo.get("report", {})
     out(**result, **at)

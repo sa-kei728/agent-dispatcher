@@ -13,7 +13,10 @@ SKILL = "---\nname: greet-politely\ndescription: How to write a greeting in this
 
 @unittest.skipUnless("REAL_CLAUDE" in os.environ, "set REAL_CLAUDE=1 to use the real Claude Code")
 class RealClaudeTest(SandboxTest):
-    config = CONFIG + f'claude_token_file = "{REAL_HOME}/.config/agent-dispatcher/claude-token"\n[limits]\ntask_minutes = 5\n'
+    config = (
+        CONFIG
+        + f'claude_token_file = "{REAL_HOME}/.config/agent-dispatcher/claude-token"\n[limits]\ntask_minutes = 5\n'
+    )
 
     def setUp(self):
         super().setUp()
@@ -22,7 +25,11 @@ class RealClaudeTest(SandboxTest):
 
     def make_origin(self):
         super().make_origin()
-        for name, text in {"CLAUDE.md": "@AGENTS.md\n", "AGENTS.md": RULE, ".claude/skills/greet-politely/SKILL.md": SKILL}.items():
+        for name, text in {
+            "CLAUDE.md": "@AGENTS.md\n",
+            "AGENTS.md": RULE,
+            ".claude/skills/greet-politely/SKILL.md": SKILL,
+        }.items():
             (self.origin / name).parent.mkdir(parents=True, exist_ok=True)
             (self.origin / name).write_text(text, encoding="utf-8")
         self.git("add", "--force", ".")

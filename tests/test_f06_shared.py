@@ -107,7 +107,9 @@ class RecordTest(TwoDispatchers):
                 self.shared().path.unlink(missing_ok=True)
                 for name, percent, minute in (first, second):
                     self.tell(FIVE_HOURS, percent, self.reset, self.now - HOUR + timedelta(minutes=minute), name)
-                self.assertEqual((self.percents("target"), self.percents("other")), ({FIVE_HOURS: 40}, {FIVE_HOURS: 40}))
+                self.assertEqual(
+                    (self.percents("target"), self.percents("other")), ({FIVE_HOURS: 40}, {FIVE_HOURS: 40})
+                )
 
     def test_f06_12_each_window_has_its_own_time(self) -> None:
         self.tell(FIVE_HOURS, 40, self.reset, self.now - HOUR)
@@ -116,7 +118,9 @@ class RecordTest(TwoDispatchers):
 
     def test_f06_12_a_time_in_the_future(self) -> None:
         self.tell(FIVE_HOURS, 99, self.reset, self.now + 24 * HOUR)
-        self.assertLess(datetime.fromisoformat(self.status("other")["usage"][FIVE_HOURS]["recorded_at"]), datetime.now(UTC))
+        self.assertLess(
+            datetime.fromisoformat(self.status("other")["usage"][FIVE_HOURS]["recorded_at"]), datetime.now(UTC)
+        )
         self.tell(FIVE_HOURS, 10, self.reset, name="other")
         self.assertEqual(self.percents("target"), {FIVE_HOURS: 10})
         # The clock was wrong when a value was written, and is right again.
@@ -134,7 +138,9 @@ class RecordTest(TwoDispatchers):
         self.assertEqual(self.resume("other")[0], 0)
         self.assertEqual((self.starts("target"), self.starts("other")), ([], [2]))
         self.assertTrue(self.status("target")["paused"])
-        self.tell(FIVE_HOURS, 96, self.reset, self.now)  # of a Worker that ended before, and whose Dispatcher writes it now
+        self.tell(
+            FIVE_HOURS, 96, self.reset, self.now
+        )  # of a Worker that ended before, and whose Dispatcher writes it now
         self.assertEqual(self.percents("other"), {})
         self.tell(FIVE_HOURS, 97, self.reset)
         self.assertEqual(self.starts("other"), [])
@@ -171,7 +177,9 @@ class RecordTest(TwoDispatchers):
         self.write_other('claude_token_file = "~/.config/agent-dispatcher/link"')
         self.assertEqual((self.starts("other"), self.percents("other")), ([], {FIVE_HOURS: 95}))
         content = self.shared().path.read_bytes()
-        self.assertEqual([value in content for value in (b"first-value", b"second-value", b"claude-token")], [False, False, True])
+        self.assertEqual(
+            [value in content for value in (b"first-value", b"second-value", b"claude-token")], [False, False, True]
+        )
         self.assertEqual(self.shared().path.stat().st_mode & 0o777, 0o600)
 
     def test_f06_16_without_a_record(self) -> None:
@@ -268,7 +276,12 @@ class RecordTest(TwoDispatchers):
         self.tell(WEEK, 42, self.reset, late, "other")
         self.stop(late)
         entries = {
-            FIVE_HOURS: {"percent": 41, "resets_at": self.reset, "recorded_at": early.isoformat(), "recorded_by": REPOSITORY},
+            FIVE_HOURS: {
+                "percent": 41,
+                "resets_at": self.reset,
+                "recorded_at": early.isoformat(),
+                "recorded_by": REPOSITORY,
+            },
             WEEK: {"percent": 42, "resets_at": self.reset, "recorded_at": late.isoformat(), "recorded_by": OTHER},
         }
         stop = {"reason": "認証エラー", "until": None, "recorded_at": late.isoformat(), "recorded_by": REPOSITORY}
@@ -279,7 +292,11 @@ class RecordTest(TwoDispatchers):
             self.assertEqual((plan["usage"], plan["stop"]), (entries, stop))
             for command in ("status", "plan"):
                 out = self.command(command)[1]
-                shown = ((f"{FIVE_HOURS}: 41%", early, REPOSITORY), (f"{WEEK}: 42%", late, OTHER), ("認証エラー(", late, REPOSITORY))
+                shown = (
+                    (f"{FIVE_HOURS}: 41%", early, REPOSITORY),
+                    (f"{WEEK}: 42%", late, OTHER),
+                    ("認証エラー(", late, REPOSITORY),
+                )
                 for start, at, by in shown:
                     self.assertRegex(out, rf"{re.escape(start)}.*{at.astimezone():%m-%d %H:%M}に{by}が記録")
 
@@ -295,7 +312,10 @@ class WorkerTest(TwoDispatchers, SandboxTest):
 
     def test_f06_11_the_usage_that_another_dispatcher_learned(self) -> None:
         number = 0
-        for window, name, limit in (("five_hour", FIVE_HOURS, "stop_at_5h_percent"), ("seven_day", WEEK, "stop_at_week_percent")):
+        for window, name, limit in (
+            ("five_hour", FIVE_HOURS, "stop_at_5h_percent"),
+            ("seven_day", WEEK, "stop_at_week_percent"),
+        ):
             with self.subTest(name):
                 number += 1
                 self.shared().path.unlink(missing_ok=True)
@@ -326,7 +346,13 @@ class WorkerTest(TwoDispatchers, SandboxTest):
     def test_f06_12_the_time_comes_from_the_output(self) -> None:
         old = self.now - HOUR
         usage = {"usage": {"five_hour": {"utilization": 0.5, "resetsAt": self.reset}}}
-        self.behaviour({1: usage | {"written_at": old.isoformat().replace("+00:00", "Z")}, 2: usage, 3: usage | {"written_at": "?"}})
+        self.behaviour(
+            {
+                1: usage | {"written_at": old.isoformat().replace("+00:00", "Z")},
+                2: usage,
+                3: usage | {"written_at": "?"},
+            }
+        )
         self.github.add(1)
         self.until(1, "レビュー待ち")
         self.assertEqual(self.status("other")["usage"][FIVE_HOURS]["recorded_at"], old.isoformat())
@@ -341,7 +367,14 @@ class WorkerTest(TwoDispatchers, SandboxTest):
             self.assertTrue(timedelta(0) <= ended - at < timedelta(seconds=5), (at, ended))
 
     def test_f06_14_a_limit_with_a_known_end(self) -> None:
-        self.behaviour({1: [{"error": "limit reached", "error_type": "rate_limit_error", "rejected": {"resetsAt": self.reset}}, {}]})
+        self.behaviour(
+            {
+                1: [
+                    {"error": "limit reached", "error_type": "rate_limit_error", "rejected": {"resetsAt": self.reset}},
+                    {},
+                ]
+            }
+        )
         self.github.add(1)
         self.until(1, "利用制限待ち")
         self.other_github.add(2)
@@ -353,7 +386,10 @@ class WorkerTest(TwoDispatchers, SandboxTest):
         self.until(1, "レビュー待ち")
 
     def test_f06_14_without_a_known_end_or_login(self) -> None:
-        limit, login = {"error": "limit reached", "error_type": "rate_limit_error"}, {"error": "401", "error_type": "authentication_error"}
+        limit, login = (
+            {"error": "limit reached", "error_type": "rate_limit_error"},
+            {"error": "401", "error_type": "authentication_error"},
+        )
         self.behaviour({1: [limit, {}], 2: [login, {}]})
         for number, state in ((1, "利用制限待ち"), (2, "失敗")):
             with self.subTest(state):

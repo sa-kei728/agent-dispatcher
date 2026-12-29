@@ -33,12 +33,16 @@ Row = list[str]
 def read(language: str, document: str) -> str:
     """Return a document with the English placeholders, such as <number>, in both languages."""
     text = (FOLDERS[language] / f"{document}.md").read_text(encoding="utf-8")
-    return re.sub(r"([<\[])([^<>\[\]`]+)([>\]])", lambda found: found[1] + PLACEHOLDERS.get(found[2], found[2]) + found[3], text)
+    return re.sub(
+        r"([<\[])([^<>\[\]`]+)([>\]])", lambda found: found[1] + PLACEHOLDERS.get(found[2], found[2]) + found[3], text
+    )
 
 
 def sections(text: str) -> list[tuple[str, str]]:
     """Return (heading, text up to the next heading of any level)."""
-    parts = re.split(r"^#+ (.+)$", re.sub(r"^```sh$.*?^```$", "", text, flags=re.MULTILINE | re.DOTALL), flags=re.MULTILINE)
+    parts = re.split(
+        r"^#+ (.+)$", re.sub(r"^```sh$.*?^```$", "", text, flags=re.MULTILINE | re.DOTALL), flags=re.MULTILINE
+    )
     return list(zip(parts[1::2], parts[2::2], strict=True))
 
 
@@ -56,7 +60,10 @@ def tables(text: str) -> list[list[Row]]:
 
 def rows(document: str, heading: str, table: int = 0) -> list[tuple[str, dict[str, Row]]]:
     """Return (language, {code in the first cell: the other cells}) of a table."""
-    return [(language, {row[0].strip("`"): row[1:] for row in tables(text)[table]}) for language, text in section(document, heading)]
+    return [
+        (language, {row[0].strip("`"): row[1:] for row in tables(text)[table]})
+        for language, text in section(document, heading)
+    ]
 
 
 def code(text: str) -> list[str]:
@@ -100,7 +107,9 @@ class InterfacesTest(CommandTest):
         choices = next(action.choices for action in cli.parser()._actions if isinstance(action.choices, dict))
         known = {}
         for name, command in choices.items():
-            words = command.format_usage().replace("[number]", "[NUMBER]").replace(" number", " <number>").lower().split()
+            words = (
+                command.format_usage().replace("[number]", "[NUMBER]").replace(" number", " <number>").lower().split()
+            )
             known[name] = set(words[words.index(name) :]) - {"[-h]"}
         for language, found in rows("cli", "Commands"):
             with self.subTest(language):
@@ -133,7 +142,10 @@ class InterfacesTest(CommandTest):
                 self.assertEqual(list(found), [state.value for state in State])
         for language, found in rows("cli", "States and reasons", table=1):
             with self.subTest(language):
-                self.assertEqual({label: code(row[0]) for label, row in found.items()}, {kind.label: [kind.state.value] for kind in Kind})
+                self.assertEqual(
+                    {label: code(row[0]) for label, row in found.items()},
+                    {kind.label: [kind.state.value] for kind in Kind},
+                )
 
     def test_environment_variables(self) -> None:
         sources = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "agent_dispatcher").glob("*.py"))
@@ -141,7 +153,9 @@ class InterfacesTest(CommandTest):
             with self.subTest(language):
                 self.assertEqual(set(found), set(re.findall(r"AGENT_DISPATCHER_\w+", sources)))
                 self.assertEqual(code(found["AGENT_DISPATCHER_API"][0]), [API])
-                address = code(found["AGENT_DISPATCHER_GIT"][0])[0].replace("<owner>/<repository>", "{config.repository}")
+                address = code(found["AGENT_DISPATCHER_GIT"][0])[0].replace(
+                    "<owner>/<repository>", "{config.repository}"
+                )
                 self.assertIn(f'"AGENT_DISPATCHER_GIT", f"{address}"', sources)
 
     # configuration.md
@@ -180,7 +194,10 @@ class InterfacesTest(CommandTest):
     def test_the_places_that_a_worker_never_gets(self) -> None:
         for language, text in section("configuration", "Sandbox"):
             with self.subTest(language):
-                self.assertEqual({name for name in code(text) if name.startswith("~/")}, {str(path) for path in configuration.PRIVATE})
+                self.assertEqual(
+                    {name for name in code(text) if name.startswith("~/")},
+                    {str(path) for path in configuration.PRIVATE},
+                )
 
     def test_the_example_can_be_used(self) -> None:
         for language, text in section("configuration", "File"):
@@ -191,8 +208,16 @@ class InterfacesTest(CommandTest):
     # service.md
 
     def test_the_service(self) -> None:
-        unit = re.findall(r"<<'UNIT'\n(.*?)^UNIT$", (ROOT / "scripts/install.sh").read_text(encoding="utf-8"), re.DOTALL | re.MULTILINE)[0]
-        known = dict(line.split("=", 1) for line in unit.replace("%h", "~").replace("%i", "<name>").splitlines() if re.match(r"\w+=", line))
+        unit = re.findall(
+            r"<<'UNIT'\n(.*?)^UNIT$",
+            (ROOT / "scripts/install.sh").read_text(encoding="utf-8"),
+            re.DOTALL | re.MULTILINE,
+        )[0]
+        known = dict(
+            line.split("=", 1)
+            for line in unit.replace("%h", "~").replace("%i", "<name>").splitlines()
+            if re.match(r"\w+=", line)
+        )
         del known["Description"]
         for language, found in rows("service", "Service"):
             with self.subTest(language):
@@ -204,7 +229,10 @@ class InterfacesTest(CommandTest):
             with self.subTest(language):
                 self.assertIn(f"`{unit}`", read(language, "service"))
                 for file, version in (("state", SCHEMA_VERSION), ("shared", FORMAT)):
-                    self.assertEqual(re.findall(rf"`{file}\.db`(?: has the format |の形式は)(\d+)", read(language, "service")), [str(version)])
+                    self.assertEqual(
+                        re.findall(rf"`{file}\.db`(?: has the format |の形式は)(\d+)", read(language, "service")),
+                        [str(version)],
+                    )
 
     # worker.md
 
@@ -243,7 +271,11 @@ class InterfacesTest(CommandTest):
     def test_the_comment(self) -> None:
         record = Record(1, "t", datetime.now(UTC), None, State.FAILED, Kind.TIME, "<reason>", None, 0, "<time>")
         written = f"{MARK} {record.notice} -->\n{comment_body(record, self.home)}"
-        for real, name in ((State.FAILED.value, "state"), (Kind.TIME.label, "kind of reason"), (Kind.TIME.next_step, "what the developer can do next")):
+        for real, name in (
+            (State.FAILED.value, "state"),
+            (Kind.TIME.label, "kind of reason"),
+            (Kind.TIME.next_step, "what the developer can do next"),
+        ):
             written = written.replace(real, f"<{name}>")
         for language, text in section("github", "Comments"):
             with self.subTest(language):
@@ -253,13 +285,18 @@ class InterfacesTest(CommandTest):
     def test_how_many_issues_a_run_makes(self) -> None:
         for language, text in section("github", "Issues from a Worker"):
             with self.subTest(language):
-                self.assertEqual(["".join(found) for found in re.findall(r"up to (\d+)|(\d+)件まで", text)], [str(FOLLOW_UPS)])
+                self.assertEqual(
+                    ["".join(found) for found in re.findall(r"up to (\d+)|(\d+)件まで", text)], [str(FOLLOW_UPS)]
+                )
 
 
 class RealRunTest(SandboxTest):
     """One real run for all of these, because it takes seconds."""
 
-    config = SandboxTest.config + "[[verify]]\nname = 'tests'\ncommand = 'test -e $TMPDIR/again || { touch $TMPDIR/again; exit 1; }'\n"
+    config = (
+        SandboxTest.config
+        + "[[verify]]\nname = 'tests'\ncommand = 'test -e $TMPDIR/again || { touch $TMPDIR/again; exit 1; }'\n"
+    )
 
     def test_status_files_and_environment(self) -> None:
         reset = int(datetime.now(UTC).timestamp()) + 3600
@@ -277,12 +314,18 @@ class RealRunTest(SandboxTest):
         self.check_environment()
 
     def check_status(self, answer: dict[str, Any]) -> None:
-        fields = [(re.sub(r"^usage\.[^.]+", "usage.<name>", name), value) for name, value in values(answer) if ".report." not in name]
+        fields = [
+            (re.sub(r"^usage\.[^.]+", "usage.<name>", name), value)
+            for name, value in values(answer)
+            if ".report." not in name
+        ]
         found = [(name, value) for name, value in fields if name != "usage.<name>"]
         for language, documented in rows("cli", "`status --json`"):
             with self.subTest("status", language=language):
                 self.assertEqual({name for name, _ in found}, set(documented))
-                self.assertEqual({name for name, value in found if value is None and "`null`" not in documented[name][0]}, set())
+                self.assertEqual(
+                    {name for name, value in found if value is None and "`null`" not in documented[name][0]}, set()
+                )
                 self.assertEqual(set(answer["usage"]), set(code(documented["usage"][1])))
 
     def check_places(self) -> None:
@@ -296,7 +339,9 @@ class RealRunTest(SandboxTest):
                 self.assertEqual({re.sub(r"/<(number|id)>.*", "", name) for name in documented}, real)
 
     def check_logs(self, folder: Path) -> None:
-        real = {re.sub(r"^verify-1-[0-9a-f]{8}(-again)?$", "verify-<place>-<id>", path.name) for path in folder.iterdir()}
+        real = {
+            re.sub(r"^verify-1-[0-9a-f]{8}(-again)?$", "verify-<place>-<id>", path.name) for path in folder.iterdir()
+        }
         again = [path.name for path in folder.glob("verify-*-again")]
         for language, documented in rows("service", "Logs"):
             with self.subTest("logs", language=language):

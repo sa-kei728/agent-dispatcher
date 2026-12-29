@@ -72,7 +72,9 @@ class CommandTest(unittest.TestCase):
         self.addCleanup(store.close)
         return Shared(loaded, store)
 
-    def tell(self, window: str, percent: float, resets_at: float, at: datetime | None = None, name: str = "target") -> None:
+    def tell(
+        self, window: str, percent: float, resets_at: float, at: datetime | None = None, name: str = "target"
+    ) -> None:
         """Record a usage, like a Dispatcher at the end of a Worker."""
         shared = self.shared(name)
         shared.keep([Told(window, {"percent": percent, "resets_at": resets_at}, (at or datetime.now(UTC)).isoformat())])

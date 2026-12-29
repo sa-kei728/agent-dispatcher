@@ -20,13 +20,19 @@ EXE = "/mnt/c/Windows/System32/whoami.exe"
 class SandboxedWorkerTest(SandboxTest):
     def setUp(self):
         super().setUp()
-        for name, text in {".ssh/id_test": "ssh-secret", ".config/gh/hosts.yml": "gh-secret", ".gitconfig": "[x]"}.items():
+        for name, text in {
+            ".ssh/id_test": "ssh-secret",
+            ".config/gh/hosts.yml": "gh-secret",
+            ".gitconfig": "[x]",
+        }.items():
             (self.home / name).parent.mkdir(parents=True, exist_ok=True)
             (self.home / name).write_text(text, encoding="utf-8")
 
     def try_inside(self, attempts, number=1):
         """Let a Worker run shell commands. Return the names of those that worked."""
-        script = "\n".join(f"if ( {command} ) >/dev/null 2>&1; then echo {name}; fi" for name, command in attempts.items())
+        script = "\n".join(
+            f"if ( {command} ) >/dev/null 2>&1; then echo {name}; fi" for name, command in attempts.items()
+        )
         self.behaviour({number: {"shell": script}})
         self.work_until_ended(number)
         return self.output(number, "shell")["stdout"].split()
@@ -77,7 +83,9 @@ class SandboxedWorkerTest(SandboxTest):
 
     def run_bare(self, repo, text):
         workers = worker.Workers(config.load(self.folder / "target.toml"))
-        return subprocess.run(workers.command(1, repo.parent, f"cd {repo} && {text}"), capture_output=True, text=True, timeout=30)
+        return subprocess.run(
+            workers.command(1, repo.parent, f"cd {repo} && {text}"), capture_output=True, text=True, timeout=30
+        )
 
     def test_f06_1_sockets(self):
         tops = [self.home, Path(tempfile.mkdtemp()), Path(f"/run/user/{Path('/proc/self').stat().st_uid}")]
@@ -252,7 +260,9 @@ class ProbeTest(SandboxTest):
 
     def test_f05_6_no_worker_without_the_sandbox(self):
         fake = self.bin / "srt"
-        fake.write_text('#!/bin/sh\n[ "$1" = --version ] && echo 0.0.84 && exit\nshift 3\nexec "$@"\n', encoding="utf-8")
+        fake.write_text(
+            '#!/bin/sh\n[ "$1" = --version ] && echo 0.0.84 && exit\nshift 3\nexec "$@"\n', encoding="utf-8"
+        )
         fake.chmod(0o755)
         self.github.add(1)
         code, _, err = self.command("run", "--once")

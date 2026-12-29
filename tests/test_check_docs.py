@@ -123,7 +123,9 @@ class CheckDocsTest(unittest.TestCase):
         )
 
     def test_condition_of_an_unfinished_feature_needs_no_test(self):
-        self.write("docs/features/F01-a.md", FEATURE + "\n| 番号 | 条件 | 要求 |\n|---|---|---|\n| F01-1 | a | REQ-001 |\n")
+        self.write(
+            "docs/features/F01-a.md", FEATURE + "\n| 番号 | 条件 | 要求 |\n|---|---|---|\n| F01-1 | a | REQ-001 |\n"
+        )
         self.assertEqual(check(self.root), [])
 
     def test_requirement_without_a_condition(self):
@@ -193,7 +195,9 @@ class CheckDocsTest(unittest.TestCase):
         self.write("docs/rules.md", "# Rules\n## 1. Work\n### Records of changes\n")
         for text in ("says more under", "says under", "lists the places, and says more under"):
             with self.subTest(text):
-                self.write("AGENTS.md", f'`docs/rules.md` {text} "Work" and `docs/rules.md` {text} "Records of changes".')
+                self.write(
+                    "AGENTS.md", f'`docs/rules.md` {text} "Work" and `docs/rules.md` {text} "Records of changes".'
+                )
                 self.assertEqual(check(self.root), [])
                 self.write("AGENTS.md", f'`docs/rules.md` {text} "Records".')
                 self.assert_problem('AGENTS.md: docs/rules.md has no section "Records"')
