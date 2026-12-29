@@ -52,6 +52,7 @@ Run the first three on Linux or WSL2, in the repository.
 - Use the sections of `.github/pull_request_template.md` for every pull request.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
 - When the user has to fill in a web page, such as the one that creates a token, give a link that fills in as much as the site supports. Look the parameters up in the documentation of the site, and do not guess them. Say what is left to enter by hand. Never put a secret or personal data in a link.
+- Never overload other sites, or they may shut us out. Send one request at a time to a site, at least 5 seconds apart, and fewer when the site asks for that. Read its `robots.txt` and its terms before the first request. When it answers 429 or 403, stop, and do not try another way. This holds for every request, also from a script that runs once, from `curl`, and from an agent that looks something up. Only a service that is made for programs, such as the API of GitHub, is used as its documentation says instead. `docs/rules.md` says more under "Load on other sites".
 - Never commit secrets, credentials, or personal data.
 - `docs/rules.md` lists every rule, and holds the ones for versions, releases, updates, and the settings on GitHub. Read it before you do such work. When a rule or a setting changes, update it in the same change.
 - Never move or delete a tag of a release. If something fails after the tag, fix it and use the next version.

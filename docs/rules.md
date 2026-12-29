@@ -20,6 +20,7 @@ Agents read `AGENTS.md` every time, so a rule that they must follow is there too
 | Record bugs, features, and later work as issues with a type | [`track-work`](../.claude/skills/track-work/SKILL.md) |
 | Leave issues with the label `agent:ready`, and their pull requests, to the Agent Dispatcher | [Issues of the Agent Dispatcher](#issues-of-the-agent-dispatcher) |
 | Show with labels and comments which agent works on what, what waits for the user, and what only the user can do | [Who works on what](#who-works-on-what) |
+| Send few requests to other sites, slowly, and stop when a site refuses | [Load on other sites](#load-on-other-sites) |
 | Write each decision in a file of its own, named after its issue | [Records of changes](#records-of-changes) |
 | Keep functions simple, give them types, and write each value in one place | [Maintenance of the code](#maintenance-of-the-code) |
 | Describe the commands, settings, and file formats that others use in one place, and change it together with the code | [Specifications of interfaces](#specifications-of-interfaces) |
@@ -146,6 +147,20 @@ An interface is what a program or a person outside the repository relies on, and
 
 `tests/test_interfaces.py` compares them with the code, in both languages. When you add a kind of interface, add its document, its row here, and its test.
 
+### Load on other sites
+
+A site that gets too many requests may shut us out, and it is run for people who read it. These rules hold for every request to a site that is not ours: from the code of the project, from a script that runs once, from a command such as `curl`, and from an agent that looks something up.
+
+A service that is made for programs, such as the API of GitHub or a registry of packages, is the exception: use it as its documentation says, instead of the first four rules below. An answer of 403 there often means only that a permission is missing.
+
+- **Ask first.** Before the first request for a page, read `robots.txt` and the terms of the site. Do not get anything from a site that forbids it.
+- **Slowly.** Send one request at a time to a site, and wait at least 5 seconds after each. Wait longer when `robots.txt` or the documentation of the site asks for it. When the site names a limit, use at most two thirds of it.
+- **Few.** Get only what is needed, and nothing twice: keep what you got, and work from that copy. A script has a highest number of requests for one run. A schedule runs at most once a day, unless the documentation of the site allows more.
+- **Stop when the site refuses.** After an answer of 429 or 403, send that site nothing more in this run, and wait at least until the next day or as long as the site says. Do not try with another tool, address, or name of the program.
+- **Not in tests.** Tests use small samples and never connect to a site. The exception here is the tests of the sandbox: they check which hosts a Worker can reach, and a sample cannot show that. They connect only to `example.com`, which is reserved for examples, and to the host of Claude. Attempts that the sandbox has to block, such as one to `github.com`, are allowed too.
+
+The code of this project sends requests only to GitHub (`github.py`, `workspace.py`) and, through Claude Code, to Claude. Both are made for programs. When code for another site is added, keep the pause and the stop in one place of the code, and name that place here. A script outside of it has to keep the same rules by itself.
+
 ## 2. Pull requests
 
 - `main` changes only through pull requests, and only when the checks have passed.
@@ -244,10 +259,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `8025291`
+Taken in up to this commit of the template: `cc243e7`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/8025291...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/cc243e7...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
