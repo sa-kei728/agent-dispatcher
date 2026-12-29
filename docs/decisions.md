@@ -58,7 +58,7 @@ Pythonの標準ライブラリーにあり、書き込みの途中で落ちて�
 
 ## D-009: GitHubの認証には、対象リポジトリだけのトークンを使う(2026-12-27)
 
-fine-grained personal access tokenを使い、権限はContents、Issues、Pull requestsの書き込みだけにします。Workflowsの権限は付けないので、GitHub Actionsの定義を変えるブランチはpushできません。その変更が必要なタスクは失敗とし、理由を示します。
+fine-grained personal access tokenを使い、権限はContents、Issues、Pull requestsの書き込みだけにします。Workflowsの権限は付けないので、GitHub Actionsの定義を変えるブランチはpushできません。その変更が必要なタスクの扱いは、[D-94](decisions/D-94.md)で決めています。
 
 PRとコメントは、開発者本人の名前になります。本人の操作はGitHubの通知に出ないことがあり、PRの作成者も区別できません。困るようになったら、GitHub Appに変えます。
 
