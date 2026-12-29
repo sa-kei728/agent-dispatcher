@@ -123,7 +123,7 @@ Add the label `agent:ready` to an issue that has acceptance criteria. The Dispat
 | Read the logs | `agent-dispatcher logs <number>` |
 | Stop one task | `agent-dispatcher cancel <number>` |
 | Start nothing new, and go on later | `agent-dispatcher pause`, `agent-dispatcher resume` |
-| Forget the old usage after you change your Claude plan | `agent-dispatcher resume` (twice while it is paused) |
+| Forget the old usage after you change your Claude plan | `agent-dispatcher resume` (twice while it is paused). Once is enough for all repositories with the same Claude token |
 | End the Dispatcher after the running tasks | `agent-dispatcher stop` |
 
 ## Remove it

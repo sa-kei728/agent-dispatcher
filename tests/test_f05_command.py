@@ -12,6 +12,7 @@ from pathlib import Path
 from helpers import CONFIG, CommandTest, SandboxTest
 
 from agent_dispatcher import config
+from agent_dispatcher.shared import FIVE_HOURS, WEEK, WINDOWS
 from agent_dispatcher.store import Kind, State
 
 
@@ -107,16 +108,16 @@ class PlanCommandTest(CommandTest):
         for number in (1, 2, 3):
             self.github.add(number)
         hour = timedelta(hours=1)
-        store.set_fact("usage", {"5時間枠": {"percent": 89, "resets_at": (now + hour).timestamp()}})
+        self.tell(FIVE_HOURS, 89, (now + hour).timestamp())
         self.assertEqual(self.plan()[0], [1, 2])
-        store.set_fact("usage", {"5時間枠": {"percent": 90, "resets_at": (now + hour).timestamp()}})
+        self.tell(FIVE_HOURS, 90, (now + hour).timestamp())
         self.assertIn("5時間枠を90%使った", self.command("plan")[1])
         self.assertEqual(self.plan()[0], [])
-        store.set_fact("usage", {"5時間枠": {"percent": 90, "resets_at": (now - hour).timestamp()}})
+        self.tell(FIVE_HOURS, 90, (now - hour).timestamp())
         self.assertEqual(self.plan()[0], [1, 2])
-        store.set_fact("usage", {"週の枠": {"percent": 80, "resets_at": (now + hour).timestamp()}})
+        self.tell(WEEK, 80, (now + hour).timestamp())
         self.assertEqual(self.plan()[0], [])
-        store.set_fact("usage", {})
+        self.shared().forget(WINDOWS)
         store.set_fact("paused", True)
         self.assertIn("一時停止中", self.command("plan")[1])
         self.assertEqual(self.plan()[0], [])

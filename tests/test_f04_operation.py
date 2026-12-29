@@ -17,6 +17,7 @@ from unittest import mock
 from helpers import CommandTest, SandboxTest
 
 from agent_dispatcher.config import load
+from agent_dispatcher.shared import WEEK, WINDOWS
 from agent_dispatcher.store import Kind, State
 from agent_dispatcher.worker import GO_ON, Workers, times
 
@@ -483,7 +484,7 @@ class LimitTest(Base):
         reset, number = time.time() + 3600, 0
         for name, share, starts in (("five_hour", 0.89, True), ("seven_day", 0.79, True), ("five_hour", 0.9, False), ("seven_day", 0.8, False)):
             with self.subTest(name, share=share):
-                self.store().set_fact("usage", {})
+                self.shared().forget(WINDOWS)
                 self.store().db.execute("DELETE FROM task")
                 self.github.issues.clear()
                 first, second, late = number + 1, number + 2, number + 3
@@ -502,13 +503,13 @@ class LimitTest(Base):
                 self.until(second, "レビュー待ち")  # the one that runs goes on to its end
                 if starts:
                     self.until(late, "レビュー待ち")  # before the next round deletes its record
-        self.store().set_fact("usage", {"週の枠": {"percent": 80, "resets_at": time.time() - 1}})
+        self.tell(WEEK, 80, time.time() - 1)
         self.until(number, "レビュー待ち")
 
     def test_f06_10_resume_forgets_the_share_of_the_limit(self):
         self.write_config(self.config + "stop_at_week_percent = 80\n")
         reset = time.time() + 3600
-        self.store().set_fact("usage", {"週の枠": {"percent": 80, "resets_at": reset}})
+        self.tell(WEEK, 80, reset)
         self.behaviour({1: {"usage": {"seven_day": {"utilization": 0.8, "resetsAt": reset}}}})
         self.github.add(1)
         self.once()

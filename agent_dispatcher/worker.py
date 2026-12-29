@@ -11,10 +11,12 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from agent_dispatcher.config import CONFIG_DIR, PRIVATE, STATE_DIR, ConfigError, read_token
+from agent_dispatcher.shared import FIVE_HOURS, WEEK, Told
 from agent_dispatcher.store import Kind
 from agent_dispatcher.workspace import fetch_news
 
@@ -104,6 +106,7 @@ class End:
     result: str
     code: str
     status: str
+    at: datetime
 
 
 @dataclass(frozen=True)
@@ -113,8 +116,9 @@ class Outcome:
     kind: Kind | None
     reason: str
     result: dict = field(default_factory=dict)  # what to keep about the run
-    usage: dict = field(default_factory=dict)
+    usage: tuple[Told, ...] = ()  # the last value of each window
     until: int | None = None  # when the limit of Claude ends, if that is known
+    at: str | None = None  # when Claude Code told the result
 
 
 @dataclass(frozen=True)
@@ -376,8 +380,9 @@ class Workers:
 
 
 def read_end(logs):
+    path = logs / "end"
     try:
-        return End(*(logs / "end").read_text(encoding="utf-8").split())
+        return End(*path.read_text(encoding="utf-8").split(), at=datetime.fromtimestamp(path.stat().st_mtime, UTC))
     except (OSError, TypeError):
         return None
 
@@ -409,12 +414,21 @@ def read_events(path):
                 yield event
 
 
-def read_usage(event):
+def told_at(event: dict[str, Any], ended: datetime) -> str:
+    """Return when Claude Code wrote an event, or the end of the Worker when the event does not say it."""
+    try:
+        at = datetime.fromisoformat(event["written_at"])
+    except (KeyError, TypeError, ValueError):
+        at = ended
+    return (at if at.tzinfo else ended).astimezone(UTC).isoformat()
+
+
+def read_usage(event: dict[str, Any], ended: datetime) -> dict[str, Told]:
     windows = (event.get("rate_limit_info") or {}).get("unifiedWindows") or {}
     return {
-        name: {"percent": windows[key]["utilization"] * 100, "resets_at": windows[key]["resetsAt"]}
-        for key, name in (("five_hour", "5時間枠"), ("seven_day", "週の枠"))
-        if isinstance(windows.get(key), dict) and {"utilization", "resetsAt"} <= windows[key].keys()
+        name: Told(name, {"percent": windows[key]["utilization"] * 100, "resets_at": windows[key]["resetsAt"]}, told_at(event, ended))
+        for key, name in (("five_hour", FIVE_HOURS), ("seven_day", WEEK))
+        if isinstance(windows.get(key), dict) and all(isinstance(windows[key].get(part), (int, float)) for part in ("utilization", "resetsAt"))
     }
 
 
@@ -425,7 +439,7 @@ def read_outcome(end, output, limits):
         for event in read_events(output):
             session = event.get("session_id") or session
             if event.get("type") == "rate_limit_event":
-                usage |= read_usage(event)
+                usage |= read_usage(event, end.at)
                 info = event.get("rate_limit_info") or {}
                 until = info.get("resetsAt") if info.get("status") == "rejected" else None
             elif event.get("type") == "result":
@@ -436,7 +450,7 @@ def read_outcome(end, output, limits):
             "denied": len(last.get("permission_denials") or []), "session": session}  # fmt: skip
 
     def outcome(kind, reason="", until=None):
-        return Outcome(kind, reason, kept, usage, until)
+        return Outcome(kind, reason, kept, tuple(usage.values()), until, told_at(last, end.at))
 
     if end.result == "timeout":
         return outcome(Kind.TIME, f"{limits.task_minutes}分")

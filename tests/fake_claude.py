@@ -32,10 +32,11 @@ def main():
     with open(Path(os.environ["CLAUDE_CONFIG_DIR"]) / "calls", "a", encoding="utf-8") as calls:
         calls.write("called\n")
     out(type="system", subtype="init", session_id=f"session-{issue[1] if issue else 0}")
+    at = {"written_at": todo["written_at"]} if "written_at" in todo else {}
     if "usage" in todo:
-        out(type="rate_limit_event", rate_limit_info={"status": "allowed", "unifiedWindows": todo["usage"]})
+        out(type="rate_limit_event", rate_limit_info={"status": "allowed", "unifiedWindows": todo["usage"]}, **at)
     if "rejected" in todo:
-        out(type="rate_limit_event", rate_limit_info={"status": "rejected"} | todo["rejected"])
+        out(type="rate_limit_event", rate_limit_info={"status": "rejected"} | todo["rejected"], **at)
     if "shell" not in todo and not todo.get("error"):  # like a Worker that does its task
         todo["shell"] = f"echo {issue[1] if issue else 0} >> work.txt && git add work.txt && git commit --quiet --message=work"
     if "shell" in todo:
@@ -59,7 +60,7 @@ def main():
         result |= {"total_cost_usd": 0.5, "usage": {"input_tokens": 10, "cache_read_input_tokens": 200, "output_tokens": 5}}
     if not error:
         result["structured_output"] = report | todo.get("report", {})
-    out(**result)
+    out(**result, **at)
     return todo.get("exit", 1 if error else 0)
 
 

@@ -47,7 +47,7 @@ A name such as `limits.workers` means the key `workers` in the table `[limits]`,
 | `acceptance_headings` | table of texts | `{ Feature = "Acceptance Criteria", Bug = "期待した動作", Task = "完了の条件" }` | For each type of issue, the heading that must have acceptance criteria below it. An issue with another type, or none, needs one of these headings. Your table replaces the whole default |
 | `secret_patterns` | list of texts | `[]` | More forms of secrets, as regular expressions of Python. A pattern that matches the empty text is an error |
 | `github_token_file` | text | `"~/.config/agent-dispatcher/github-token"` | File with the token for GitHub. Use another one for each target repository |
-| `claude_token_file` | text | `"~/.config/agent-dispatcher/claude-token"` | File with the token for Claude Code |
+| `claude_token_file` | text | `"~/.config/agent-dispatcher/claude-token"` | File with the token for Claude Code. Dispatchers with the same file share what they know about the usage limits of Claude. Links count as the file they point to |
 
 ### Limits
 

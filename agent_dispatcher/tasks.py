@@ -1,10 +1,12 @@
 """Decide which tasks start next, and why the others do not. No input or output, so the same facts give the same answer."""
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from agent_dispatcher.config import Config
+from agent_dispatcher.config import Config, Limits
+from agent_dispatcher.shared import FIVE_HOURS, WEEK, Known
 from agent_dispatcher.store import NEW_APPROVAL_RESTARTS, Kind, Record, State
 
 HIGH, LOW = "priority:high", "priority:low"
@@ -126,17 +128,29 @@ def refusal(issue, record, snapshot, config, now):
     return None
 
 
-def places(records, start_times, usage, paused, hold, now, limits):
+def held_by_claude(known: Known, now: datetime, limits: Limits) -> str | None:
+    """Return why the limits or the login of Claude let no task start."""
+    if known.problem:
+        return "利用枠の共有の記録を使えない"
+    hold = known.hold
+    if hold and (hold["until"] is None or now.timestamp() < hold["until"]):
+        until = f"{datetime.fromtimestamp(hold['until']).astimezone():%m-%d %H:%M}まで" if hold["until"] else "`resume`するまで"
+        return f"{hold['reason']}({until})"
+    for name, limit in ((FIVE_HOURS, limits.stop_at_5h_percent), (WEEK, limits.stop_at_week_percent)):
+        used = known.usage.get(name)
+        if used and used["percent"] >= limit and now.timestamp() < used["resets_at"]:
+            return f"Claudeの{name}を{used['percent']:.0f}%使った(上限{limit}%)"
+    return None
+
+
+def places(
+    records: dict[int, Record], start_times: Iterable[datetime], known: Known, paused: bool, now: datetime, limits: Limits
+) -> tuple[int, str]:
     """Return how many tasks may start now, and why not more."""
     if paused:
         return 0, "一時停止中"
-    if hold and (hold["until"] is None or now.timestamp() < hold["until"]):
-        until = f"{datetime.fromtimestamp(hold['until']).astimezone():%m-%d %H:%M}まで" if hold["until"] else "`resume`するまで"
-        return 0, f"{hold['reason']}({until})"
-    for name, limit in (("5時間枠", limits.stop_at_5h_percent), ("週の枠", limits.stop_at_week_percent)):
-        used = usage.get(name)
-        if used and used["percent"] >= limit and now.timestamp() < used["resets_at"]:
-            return 0, f"Claudeの{name}を{used['percent']:.0f}%使った(上限{limit}%)"
+    if why := held_by_claude(known, now, limits):
+        return 0, why
     return min(
         (limits.workers - sum(record.active for record in records.values()), f"同時に動くWorkerの上限({limits.workers})"),
         (limits.starts_per_day - sum(now - at < DAY for at in start_times), f"24時間の起動回数の上限({limits.starts_per_day})"),
@@ -144,11 +158,11 @@ def places(records, start_times, usage, paused, hold, now, limits):
     )
 
 
-def make_plan(snapshot, records, config, now, start_times=(), usage=None, paused=False, hold=None):
+def make_plan(snapshot, records, config, now, start_times=(), known=Known(), paused=False):
     approved = sorted((issue for issue in snapshot.issues if READY in issue.labels), key=lambda issue: issue.rank)
     answers = [(issue, refusal(issue, records.get(issue.number), snapshot, config, now)) for issue in approved]
     ready = [issue for issue, answer in answers if answer is None]
-    count, why = places(records, start_times, usage or {}, paused, hold, now, config.limits)
+    count, why = places(records, start_times, known, paused, now, config.limits)
     count = max(count, 0)
     blocked = [(issue, *answer) for issue, answer in answers if isinstance(answer, tuple)]
     texts = {issue.number: f"{kind.state}: {text}" for issue, kind, text in blocked}
@@ -157,5 +171,5 @@ def make_plan(snapshot, records, config, now, start_times=(), usage=None, paused
         waiting=tuple(ready[count:]),
         refused=tuple((issue, texts.get(issue.number, answer)) for issue, answer in answers if answer),
         blocked=tuple(blocked),
-        hold=why if len(ready) > count or paused or hold else None,
+        hold=why if len(ready) > count or paused or known.hold or known.problem else None,
     )

@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| 状態 | 作業中 |
+| 状態 | 完了 |
 | 対応する要求 | REQ-038, REQ-039, REQ-040, REQ-041, REQ-042, REQ-043, REQ-044, REQ-046, REQ-061, REQ-062, REQ-063, REQ-064 |
-| テスト | `tests/test_f06_sandbox.py`、`tests/test_f03_results.py`(F06-3、F06-5)、`tests/test_f04_operation.py`(F06-7、F06-9)、`tests/test_f02_worker.py`(F06-8) |
+| テスト | `tests/test_f06_sandbox.py`、`tests/test_f03_results.py`(F06-3、F06-5)、`tests/test_f04_operation.py`(F06-7、F06-9、F06-10)、`tests/test_f02_worker.py`(F06-8)、`tests/test_f06_shared.py`(F06-11からF06-17) |
 
 ## 目的
 
@@ -60,7 +60,7 @@ GitHubに送る前に、コミットの差分、コミットの説明、PR、Iss
 
 ### 利用量
 
-次の動作は、[利用枠を共有するDispatcher](../requirements.md#用語)の全体に当てはまります。仕組みは[下の節](#利用枠の共有)で決めます。共有はまだ実装していません([#47](https://github.com/sa-kei728/agent-dispatcher/issues/47))。それまでは、Dispatcherごとに記録し、判断します。
+次の動作は、[利用枠を共有するDispatcher](../requirements.md#用語)の全体に当てはまります。仕組みは[下の節](#利用枠の共有)で決めます。
 
 - 利用制限を検出したら、すべての新しい起動を止めます。解除時刻が分かれば、その後に同じセッションの続きから始めます。分からなければ、開発者の`resume`を待ちます。
 - 認証エラーでは、`resume`まで起動しません。
