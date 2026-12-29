@@ -13,7 +13,7 @@ Agents read `AGENTS.md` every time, so a rule that they must follow is there too
 | Keep each change small. Run the checks before you call it done, and say what was not checked | [AGENTS.md](../AGENTS.md) |
 | Ask and notify the user only for four kinds of things, and write the answer down as a rule | [What to ask the user](#what-to-ask-the-user) |
 | Keep the record of the work in the issue, and not in the chat | [Record of the work](#record-of-the-work) |
-| Make an issue with a checklist before each release | [Releases](#4-releases) |
+| Make an issue with a checklist before each release, and write its notes in English and Japanese | [Releases](#4-releases) |
 | Settle the concept first, and show one whole result before its parts are built | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md), step 0 |
 | When the development is frozen, look back, write down what has to be clear before it goes on, and bring the lessons to the template | [`freeze-project`](../.claude/skills/freeze-project/SKILL.md) |
 | Write requirements that can be judged, with a reason, and count the nine indicators | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) |
@@ -236,7 +236,8 @@ Never write passwords, keys, personal data, or internal addresses into a commit 
 - Versions look like `v1.2.3`. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working. There is no release yet. What has to be true before 1.0 is decided after Phase 4 of the [plan](STATUS.md).
 - A person agrees before a version is tagged, and again before it is published.
 - Never move or delete the tag of a release. If something fails after the tag, correct it and use the next version. One name must not stand for two contents.
-- When a release has a serious problem, do not delete it. Write the problem, the versions that have it, and what to do instead at the top of its notes. Publish a corrected version, and link to it. If it is a vulnerability, publish the corrected version first.
+- Write the notes of a release in English and in Japanese, and put both into the text of the release, English first. The page of the releases on GitHub cannot switch the language. When a script adds a list of changes, one list is enough for both.
+- When a release has a serious problem, do not delete it. Write the problem, the versions that have it, and what to do instead at the top of its notes, in both languages. Publish a corrected version, and link to it. If it is a vulnerability, publish the corrected version first.
 
 ### Checklist before a release
 
@@ -307,10 +308,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `154cf9d`
+Taken in up to this commit of the template: `d8e48c1`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/154cf9d...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/d8e48c1...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
