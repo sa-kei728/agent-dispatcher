@@ -182,6 +182,11 @@ class AddTest(CommandTest):
         self.assertEqual((code, self.systemctl.mock_calls), (1, []))
         self.assertIn("NG 隔離: 壊れている", out)
 
+    def test_the_ci_installs_the_same_srt(self) -> None:
+        text = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+        self.assertEqual([line.strip() for line in text.splitlines() if "npm install" in line], [add.HOW["srt"]])
+        self.assertIn(f"--before {add.SRT_BEFORE} ", add.HOW["srt"])
+
     def test_the_guides_name_the_same_programs(self) -> None:
         for name in ("docs/install.md", "docs/ja/install.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
