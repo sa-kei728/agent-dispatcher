@@ -20,6 +20,7 @@ Phase 0(実現性の確認)、Phase 2(最小構成)、Phase 3(自律的な連続
 | [F04](features/F04-state.md) | 状態と異常時の動作 | 完了 |
 | [F05](features/F05-operation.md) | 設定、CLI、常駐 | 完了 |
 | [F06](features/F06-security.md) | 隔離、秘密、利用量 | 完了 |
+| [F07](features/F07-comments.md) | 利用者のコメントの連絡 | 完了 |
 
 ## 次の一手
 
@@ -30,6 +31,7 @@ Phase 4(最初の適用)の途中です。2026-12-28に、許可を受けた3件
 3. 競合した作業の取り込みを自動にするかを決める([F03](features/F03-results.md#未決事項))。2026-12-28に、決定を1件ずつ別のファイルに書くルール([変更の記録](ja/rules.md#変更の記録))を対象リポジトリに入れた。その後の10件のうち、競合したのは1件だけだった。相手は別のセッションのPRで、競合したのは文書だけだった([結果](#phase-4の4回目の実行))。5回目の10件では5件が競合し、そのうち4件はstepreelの`docs/requirements.md`だった([結果](#phase-4の5回目の実行))。6回目の13件で競合したのは1件だけで、機能仕様の2つのファイルだった([結果](#phase-4の6回目の実行))。7回目の16件と8回目の5件では、競合はなかった([結果](#phase-4の8回目の実行))。
 4. `add`([F05](features/F05-operation.md#対象リポジトリの追加))を、次に対象リポジトリを加えるときに、本物のGitHubとサービスで確かめる。次の候補はdriver-fault-sweepで([#117](https://github.com/sa-kei728/agent-dispatcher/issues/117))、先にメモリの合計の制限([#44](https://github.com/sa-kei728/agent-dispatcher/issues/44))が要る。
 5. Workerが、隔離の中でブラウザーのテストを動かせるかを調べる([#118](https://github.com/sa-kei728/agent-dispatcher/issues/118))。
+6. 利用者のコメントの連絡([F07](features/F07-comments.md))を、ほかのリポジトリのissueに利用者が次に書いたコメントで確認する。何時間も続けて動くかも、そのときに見る([#122](https://github.com/sa-kei728/agent-dispatcher/issues/122))。
 
 ### 聞かずに進める分け方の確かめ
 

@@ -155,6 +155,19 @@ The command [`add`](install.md) creates `agent:chat`, `needs:user`, and `user:to
 
 Every Friday at about 18:23 in Japan, GitHub Actions writes the open issues with `user:todo` into a comment of the issue `人の作業の一覧`, with the first line of each `人の作業:` comment. It writes nothing when there are none. The owner of the repository is assigned to that issue, so GitHub notifies them, also on a phone with the GitHub app. If an organization owns the repository, put the name of a person into `.github/workflows/user-todo.yml`. The schedule can stop like that of the [monthly inspection](#7-monthly-inspection).
 
+### Comments of the user
+
+The user may answer in a comment on the issue instead of in the session. GitHub cannot tell such a comment from one of an agent, because all of them use the same account. So agents mark theirs:
+
+- **Start each comment that you write on an issue or a pull request with the line `<!-- agent -->`,** in all repositories of the user. GitHub does not show this line. Only comments that start with `作業の記録:` or `人の作業:` go without it, because these words already tell them apart, and a program looks for them at the start. The Dispatcher has a mark of its own.
+- **A comment of the account without a mark counts as one of the user.** That is no proof, because an agent can forget the mark. So it is no agreement to a release, to publishing, to a change of settings, to spending money, or to anything that cannot be undone. Ask for that in the session, as before.
+- **The session of this repository looks for such comments in all repositories.** When it starts, it runs `python scripts/watch_comments.py --pending`, tells what is there, and then runs `python scripts/watch_comments.py` in the background. The script waits for a comment on an open issue or pull request with `needs:user` or `user:todo`, prints the number and the link, and ends. It runs on Windows, with the `gh` of the user. Run only one at a time.
+- **When it ends with a result,** send the number and the link to the session of that repository, and nothing of the text. Say that the comment has no mark of an agent. Then run `python scripts/watch_comments.py --delivered OWNER/REPO#NUMBER`, and start the script again. When no session of that repository runs, leave the entry: the script shows it again each time that it ends, and with `--pending`. Tell the session when it has started.
+- **When it ends with an error,** GitHub has not answered for about an hour. Find out why, for example with `gh auth status`, before you start it again.
+- **The session that gets the message** reads the comment itself, and handles it by the rules of its repository. When the comment answers the question, it takes off the label and the assignee.
+
+What the script does in detail is in [F07](features/F07-comments.md).
+
 ### Record of the work
 
 What is only in a chat is lost when the session ends or its context is shortened, and a long context costs memory and tokens. So the issue holds the state of the work. Another session must be able to go on with the issue alone.

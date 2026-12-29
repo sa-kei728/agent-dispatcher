@@ -19,3 +19,7 @@ tmp/
 
 # Python
 __pycache__/
+
+# What scripts/watch_comments.py found before. It can name private repositories.
+.comment-watch.json
+.comment-watch.new
