@@ -12,6 +12,7 @@ from agent_dispatcher.tasks import branch_name
 
 TIMEOUT = 300
 BUNDLE_BYTES = 500_000_000
+WORKFLOWS = ".github/workflows"  # without the permission for workflows, GitHub refuses a push that changes them
 SAFE_GIT = "git -c core.fsmonitor=false -c core.hooksPath=/dev/null"  # for a folder that belongs to a Worker, in the sandbox
 
 
@@ -88,7 +89,7 @@ class Workspaces:
     refs/pushed/N: the last commit on GitHub that the folder had too
     refs/made/N: the default branch when the folder was made
     refs/base/N: the newest default branch that the task can know
-    refs/taken/N: what the Worker left
+    refs/taken/N: what the Worker left, when the Dispatcher last took it out of this folder
     """
 
     def __init__(self, config, token):
@@ -169,6 +170,7 @@ class Workspaces:
         """Make the folder of a task. It goes on with what is on GitHub, because the branch there is never overwritten."""
         name, pushed = branch_name(number), f"refs/pushed/{number}"
         github = self.commit(f"refs/github/{number}")
+        self.in_mirror("update-ref", "-d", f"refs/taken/{number}")
         self.in_mirror("update-ref", *([pushed, github] if github else ["-d", pushed]))
         new = self.work / f"{number}.new"  # a half-made folder never gets the final name
         shutil.rmtree(new, ignore_errors=True)
@@ -236,6 +238,30 @@ test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse -
             self.in_mirror("update-ref", pushed, github)
         return commit
 
+    def own_workflows(self, number: int) -> list[str]:
+        """Return the workflows that the last commits of a Worker change, also when a later commit takes the change back.
+
+        What came from GitHub does not count. A merge counts when its content differs from all of its parents.
+        """
+        taken = self.commit(f"refs/taken/{number}")
+        if not taken:
+            return []
+        known = [commit for commit in map(self.commit, (f"refs/{kind}/{number}" for kind in ("base", "github", "pushed"))) if commit]
+        # --full-history, because Git leaves out a side branch when the merge dropped its change.
+        found = self.in_mirror("log", "--full-history", "-c", "--name-only", "--no-renames", "--format=", "-z",
+                               taken, *(f"^{commit}" for commit in known), "--", WORKFLOWS)  # fmt: skip
+        return sorted({name for name in found.split("\0") if name})
+
+    def refuse_workflows(self, number: int) -> None:
+        """Raise ChangesError when GitHub would refuse the commits that take() returned."""
+        names = self.own_workflows(number)
+        if names:
+            raise ChangesError(
+                f"GitHubがpushを断るワークフローの変更が、コミットにある(後で元に戻していても断られる): {'、'.join(names)}。"
+                "この変更が要らないなら、`retry`する。Workerが変更を除く。"
+                "要るなら、開発者が先に既定のブランチに入れてから、`retry`する。Workerが自分の変更を除き、既定のブランチを取り込む"
+            )
+
     def behind(self, number, commit, default_branch, branches):
         """Look at GitHub, and return the branch that has to be merged before a commit can be pushed, or None. Raises ChangesError."""
         now = self._fetch(number, default_branch, branches)
@@ -253,7 +279,7 @@ test "$({safe} symbolic-ref HEAD)" = {branch} && test ! -e "$({safe} rev-parse -
 
         Without the permission for workflows, GitHub refuses a branch with a workflow that no other branch has in this version.
         """
-        differs = [self.in_mirror("diff", "--name-only", "--no-renames", between, "--", ".github/workflows")
+        differs = [self.in_mirror("diff", "--name-only", "--no-renames", between, "--", WORKFLOWS)
                    for between in (f"{now}..{commit}", f"{now}...{commit}")]  # fmt: skip
         return bool(differs[0]) and not differs[1]
 

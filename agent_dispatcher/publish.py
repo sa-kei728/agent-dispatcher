@@ -101,6 +101,7 @@ class Publisher:
         if not run.result.get("commit"):
             try:
                 commit = self.workspaces.take(number, lambda text: self.workers.inside(number, work, text), bool(record.pull))
+                self.workspaces.refuse_workflows(number)
             except ChangesError as error:
                 self.store.end(number, Kind.CHANGES, str(error))
                 return
