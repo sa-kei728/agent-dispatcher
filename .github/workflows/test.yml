@@ -27,7 +27,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap socat ripgrep
-          npm install --silent --global --prefix ~/.local @anthropic-ai/sandbox-runtime@0.0.84
+          # The same command as in docs/install.md. Without --before, npm takes the newest version of what srt needs.
+          npm install --global --prefix ~/.local --before 2026-12-28 @anthropic-ai/sandbox-runtime@0.0.84
           # Allow bwrap exactly as docs/install.md says, so that the guide is tested too.
           sed -n "/^sudo tee .*bwrap/,/^sudo systemctl reload apparmor/p" docs/install.md | bash -ex
           sudo loginctl enable-linger "$USER"

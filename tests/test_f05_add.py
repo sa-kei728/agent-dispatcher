@@ -188,6 +188,11 @@ class AddTest(CommandTest):
             found = re.findall('^gh label create "(.*?)" --color (\\w+) --description "(.*?)"', text, re.MULTILINE)
             self.assertEqual([add.Label(*label) for label in found], list(add.LABELS[-3:]))
 
+    def test_the_ci_installs_the_same_srt(self) -> None:
+        text = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+        self.assertEqual([line.strip() for line in text.splitlines() if "npm install" in line], [add.HOW["srt"]])
+        self.assertIn(f"--before {add.SRT_BEFORE} ", add.HOW["srt"])
+
     def test_the_guides_name_the_same_programs(self) -> None:
         for name in ("docs/install.md", "docs/ja/install.md"):
             text = (ROOT / name).read_text(encoding="utf-8")

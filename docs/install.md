@@ -13,7 +13,7 @@ sudo apt-get install bubblewrap socat ripgrep git
 You also need Node.js 22.12 or later, `srt`, and Claude Code 2.1.358 or later:
 
 ```sh
-npm install --global --prefix ~/.local @anthropic-ai/sandbox-runtime@0.0.84
+npm install --global --prefix ~/.local --before 2026-12-28 @anthropic-ai/sandbox-runtime@0.0.84
 curl -fsSL https://claude.ai/install.sh | bash
 ```
 

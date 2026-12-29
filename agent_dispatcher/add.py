@@ -27,8 +27,9 @@ TOKEN_FORM = "https://github.com/settings/personal-access-tokens/new?"
 TOKEN_DAYS = 90
 TOKEN_NAME_LENGTH = 40  # GitHub takes no longer name
 CLAUDE_TOKEN = "sk-ant-oat"  # how the token begins. The login code of the browser looks like a token too
+SRT_BEFORE = "2026-12-28"  # npm takes no version from this day (UTC) or later, also of what srt needs
 HOW = {
-    "srt": f"npm install --global --prefix ~/.local @anthropic-ai/sandbox-runtime@{'.'.join(map(str, MINIMUM['srt']))}",
+    "srt": f"npm install --global --prefix ~/.local --before {SRT_BEFORE} @anthropic-ai/sandbox-runtime@{'.'.join(map(str, MINIMUM['srt']))}",
     "claude": "curl -fsSL https://claude.ai/install.sh | bash",
 } | {name: f"sudo apt-get install {package}" for name, package in PROGRAMS.items()}
 # The Dispatcher reads the first four. The agents in chat sessions use the last three.
