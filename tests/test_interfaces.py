@@ -12,7 +12,7 @@ from typing import Any
 
 from helpers import CONFIG, CommandTest, SandboxTest
 
-from agent_dispatcher import cli
+from agent_dispatcher import cli, guides
 from agent_dispatcher import config as configuration
 from agent_dispatcher.github import API, MARK
 from agent_dispatcher.publish import BEGIN, BODY, END, FOLLOW_UPS, comment_body, pull_section
@@ -294,7 +294,8 @@ class RealRunTest(SandboxTest):
     """One real run for all of these, because it takes seconds."""
 
     config = (
-        SandboxTest.config
+        "skills = 'all'\n"
+        + SandboxTest.config
         + "[[verify]]\nname = 'tests'\ncommand = 'test -e $TMPDIR/again || { touch $TMPDIR/again; exit 1; }'\n"
     )
 
@@ -349,9 +350,13 @@ class RealRunTest(SandboxTest):
 
     def check_input(self, folder: Path) -> None:
         real = {path.name for path in folder.iterdir() if path.suffix in (".md", ".txt")}
+        skills = {f"{guides.FOLDER}/{path.name}" for path in (folder / guides.FOLDER).glob("*.md")}
         for language, documented in rows("worker", "Files"):
             with self.subTest("input", language=language):
-                self.assertEqual(set(documented), real | {NEWS})
+                self.assertEqual(set(documented), real | {NEWS, f"{guides.FOLDER}/"})
+        for language, documented in rows("worker", "Skills"):
+            with self.subTest("skills", language=language):
+                self.assertEqual(set(documented), skills)
 
     def check_environment(self) -> None:
         loaded = configuration.load(self.folder / "target.toml")

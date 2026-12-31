@@ -2,7 +2,7 @@
 
 作業を再開するときは、最初にこのファイルを読みます。今の状態か次の一手が変わったら、作業を終えるときに直します。
 
-最終更新: 2026-12-30
+最終更新: 2026-12-31
 
 ## 現在地
 
@@ -32,6 +32,7 @@ Phase 4(最初の適用)の途中です。2026-12-28に、許可を受けた3件
 4. `add`([F05](features/F05-operation.md#対象リポジトリの追加))を、次に対象リポジトリを加えるときに、本物のGitHubとサービスで確かめる。次の候補はdriver-fault-sweepで([#117](https://github.com/sa-kei728/agent-dispatcher/issues/117))、先にメモリの合計の制限([#44](https://github.com/sa-kei728/agent-dispatcher/issues/44))が要る。
 5. Workerが、隔離の中でブラウザーのテストを動かせるかを調べる([#118](https://github.com/sa-kei728/agent-dispatcher/issues/118))。
 6. 利用者のコメントの連絡([F07](features/F07-comments.md))を、ほかのリポジトリのissueに利用者が次に書いたコメントで確認する。何時間も続けて動くかも、そのときに見る([#122](https://github.com/sa-kei728/agent-dispatcher/issues/122))。
+7. スキル`tdd`と`benchmark-checklist`の手順をWorkerに渡すと役に立つかを比べる([#128](https://github.com/sa-kei728/agent-dispatcher/issues/128)、[D-128](decisions/D-128.md))。渡す仕組みはできた。始めるには、動いているサービスの更新と、対象リポジトリの設定`skills = "half"`が必要で、どちらも利用者の了承を待つ。
 
 ### 聞かずに進める分け方の確かめ
 

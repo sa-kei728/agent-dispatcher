@@ -20,6 +20,7 @@ They are in a folder that it can only read. The instructions name their places.
 | `issues.md` | Numbers and titles of the open issues that approvers wrote |
 | `review.md` | What the approvers wrote in the review of the pull request. The instructions name it only when there is something |
 | `default.bundle` | Git bundle with newer commits from GitHub, when there are any. They are already fetched when the Worker starts |
+| `skills/` | The instructions of [skills](#skills), when this task gets them |
 
 ### Environment
 
@@ -57,6 +58,17 @@ Some starts add to that:
 | There is a pull request with a review | Add commits that answer `review.md` |
 | The last commits that the Dispatcher took changed workflows | The names of the files. Remove the change before any other work, also from the commits in between. Only for this, commits that are not on GitHub may be made again. When the change is needed, merge `origin/<default branch>` if it is there, and report `needs_decision` if not |
 | The Worker was interrupted | Only this: go on in the same session, with the same instructions and the same form of the report, and the times of the new run. The row about workflows holds here too |
+
+### Skills
+
+The setting [`skills`](configuration.md#general) decides which tasks get the instructions of two skills of [pstack-jp](https://github.com/sa-kei728/pstack-jp). They are copies in this repository, because a Worker cannot read the plugins of the user. The instructions then name each file, and when to read and follow it:
+
+| File | When |
+|---|---|
+| `skills/tdd.md` | Before the Worker fixes a bug that a cheap local test can reproduce |
+| `skills/benchmark-checklist.md` | Before it reports a measured value |
+
+An interrupted Worker that goes on in the same session keeps what it got at the start, also when the setting has changed.
 
 ## What a Worker leaves behind
 

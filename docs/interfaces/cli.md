@@ -110,6 +110,7 @@ A name such as `tasks[].number` means the field `number` of each entry of the li
 | `tasks[].runs[].checks[].result` | text | `成功` (passed), `未確認` (passed, but something was left out), or `失敗` (failed) |
 | `tasks[].runs[].checks[].detail` | text | Why it is not `成功`. Can be empty |
 | `tasks[].runs[].checks[].first` | text | Why the first run failed, when this is the result of the second. Empty when there was one run |
+| `tasks[].runs[].skills` | list of texts | Names of the [skills](worker.md#skills) that the Worker got. Empty when it got none, while it runs, and when it left no result |
 
 ### States and reasons
 

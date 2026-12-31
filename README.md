@@ -41,4 +41,4 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 
 ## License
 
-Not decided yet. Until then, no license to reuse this project is given.
+Not decided yet. Until then, no license to reuse this project is given. The files in `agent_dispatcher/skills/` are copies from [pstack-jp](https://github.com/sa-kei728/pstack-jp), under the [MIT license](agent_dispatcher/skills/LICENSE).

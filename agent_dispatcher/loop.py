@@ -7,6 +7,7 @@ import sys
 import time
 from datetime import UTC, datetime
 
+from agent_dispatcher import guides
 from agent_dispatcher.config import ConfigError
 from agent_dispatcher.github import GitHubError
 from agent_dispatcher.publish import Publisher, wait
@@ -110,6 +111,8 @@ class Dispatcher:
             or "なし",
             "prompt.txt": "".join([*parts, TIME]).format(**names),
         }
+        if not session:  # a session that goes on keeps what it got
+            texts["prompt.txt"] += guides.put(folder, guides.chosen(self.config.skills, issue.number))
         for name, text in texts.items():
             (folder / name).write_text(text, encoding="utf-8")
 

@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from agent_dispatcher import guides
 from agent_dispatcher.config import CONFIG_DIR, PRIVATE, STATE_DIR, ConfigError, read_token
 from agent_dispatcher.shared import FIVE_HOURS, WEEK, Told
 from agent_dispatcher.store import Kind
@@ -402,7 +403,9 @@ class Workers:
         end = read_end(self.logs(run))
         if not end:
             return Outcome(Kind.LOST, "結果を残さずに消えた")
-        return read_outcome(end, self.logs(run) / "output", self.config.limits)
+        outcome = read_outcome(end, self.logs(run) / "output", self.config.limits)
+        outcome.result["skills"] = guides.given(self.input(run.issue))
+        return outcome
 
     def check(self, run, place, check, again=False):
         """Return the Check of a verification command that has ended, or None when there is no result."""

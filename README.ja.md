@@ -41,4 +41,4 @@ python3 scripts/check_docs.py   # 文書のリンクと整合性を確かめる
 
 ## ライセンス
 
-まだ決めていません。決めるまで、再利用は許諾していません。
+まだ決めていません。決めるまで、再利用は許諾していません。`agent_dispatcher/skills/`のファイルは[pstack-jp](https://github.com/sa-kei728/pstack-jp)のコピーで、[MITライセンス](agent_dispatcher/skills/LICENSE)です。
