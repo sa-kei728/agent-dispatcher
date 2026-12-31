@@ -1,0 +1,960 @@
+{
+  "format": 1,
+  "repository": "owner/sample",
+  "running": false,
+  "paused": true,
+  "usage": {
+    "5時間枠": {
+      "percent": 42.5,
+      "resets_at": 1799157600,
+      "recorded_at": "2026-12-30T09:00:00+00:00",
+      "recorded_by": "owner/sample"
+    },
+    "週の枠": {
+      "percent": 17,
+      "resets_at": 1799244000,
+      "recorded_at": "2026-12-30T09:00:00+00:00",
+      "recorded_by": "owner/sample"
+    }
+  },
+  "hold": {
+    "reason": "Claudeの利用制限",
+    "until": 1799157600,
+    "recorded_at": "2026-12-30T09:30:00+00:00",
+    "recorded_by": "owner/sample"
+  },
+  "shared_problem": null,
+  "chat": [
+    30,
+    31
+  ],
+  "tasks": [
+    {
+      "number": 1,
+      "title": "題名1",
+      "state": "完了",
+      "kind": null,
+      "reason": "",
+      "next": null,
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": "https://github.com/owner/sample/pull/101",
+      "runs": [
+        {
+          "run": 1,
+          "started_at": "2027-01-05T09:10:00+00:00",
+          "ended_at": "2027-01-05T09:15:30+00:00",
+          "seconds": null,
+          "tokens": null,
+          "dollars": null,
+          "report": null,
+          "checks": [
+            {
+              "name": "test",
+              "result": "成功",
+              "detail": "",
+              "first": "終了コード1"
+            },
+            {
+              "name": "e2e",
+              "result": "未確認",
+              "detail": "出力に`skipped`がある",
+              "first": ""
+            }
+          ],
+          "skills": []
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "title": "題名2",
+      "state": "レビュー待ち",
+      "kind": null,
+      "reason": "",
+      "next": null,
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": "https://github.com/owner/sample/pull/102",
+      "runs": [
+        {
+          "run": 2,
+          "started_at": "2027-01-05T09:20:00+00:00",
+          "ended_at": "2027-01-05T09:25:30+00:00",
+          "seconds": null,
+          "tokens": null,
+          "dollars": null,
+          "report": null,
+          "checks": [
+            {
+              "name": "test",
+              "result": "成功",
+              "detail": "",
+              "first": "終了コード1"
+            },
+            {
+              "name": "e2e",
+              "result": "未確認",
+              "detail": "出力に`skipped`がある",
+              "first": ""
+            }
+          ],
+          "skills": []
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "title": "題名3",
+      "state": "公開中",
+      "kind": null,
+      "reason": "",
+      "next": null,
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 3,
+          "started_at": "2027-01-05T09:30:00+00:00",
+          "ended_at": "2027-01-05T09:35:30+00:00",
+          "seconds": null,
+          "tokens": null,
+          "dollars": null,
+          "report": null,
+          "checks": [
+            {
+              "name": "test",
+              "result": "成功",
+              "detail": "",
+              "first": "終了コード1"
+            },
+            {
+              "name": "e2e",
+              "result": "未確認",
+              "detail": "出力に`skipped`がある",
+              "first": ""
+            }
+          ],
+          "skills": []
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "title": "題名4",
+      "state": "検証中",
+      "kind": null,
+      "reason": "",
+      "next": null,
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 4,
+          "started_at": "2027-01-05T09:40:00+00:00",
+          "ended_at": "2027-01-05T09:45:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "title": "題名5",
+      "state": "実行中",
+      "kind": null,
+      "reason": "サーバーの障害",
+      "next": null,
+      "wake_at": "2027-01-05T14:00:00+00:00",
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 5,
+          "started_at": "2027-01-05T09:50:00+00:00",
+          "ended_at": "2027-01-05T09:55:30+00:00",
+          "seconds": null,
+          "tokens": null,
+          "dollars": null,
+          "report": null,
+          "checks": null,
+          "skills": []
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "title": "題名6",
+      "state": "失敗",
+      "kind": "一時的な障害",
+      "reason": "TRANSIENTの例",
+      "next": "原因がなくなってから`retry`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 6,
+          "started_at": "2027-01-05T10:00:00+00:00",
+          "ended_at": "2027-01-05T10:05:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "title": "題名7",
+      "state": "失敗",
+      "kind": "検証の失敗",
+      "reason": "VERIFYの例",
+      "next": "`logs`で出力を見る。Issueを直して許可し直すか、`retry`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 7,
+          "started_at": "2027-01-05T10:10:00+00:00",
+          "ended_at": "2027-01-05T10:15:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "title": "題名8",
+      "state": "失敗",
+      "kind": "時間切れ",
+      "reason": "TIMEの例",
+      "next": "Issueを分けて許可し直すか、設定の`task_minutes`を変えて`retry`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 8,
+          "started_at": "2027-01-05T10:20:00+00:00",
+          "ended_at": "2027-01-05T10:25:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "title": "題名9",
+      "state": "失敗",
+      "kind": "メモリ不足",
+      "reason": "MEMORYの例",
+      "next": "Issueを分けて許可し直すか、設定の`memory_gb`を変えて`retry`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 9,
+          "started_at": "2027-01-05T10:30:00+00:00",
+          "ended_at": "2027-01-05T10:35:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "title": "題名10",
+      "state": "失敗",
+      "kind": "Workerの失敗の報告",
+      "reason": "REPORTEDの例",
+      "next": "理由を読み、Issueを直して許可し直す",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 10,
+          "started_at": "2027-01-05T10:40:00+00:00",
+          "ended_at": "2027-01-05T10:45:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "title": "題名11",
+      "state": "失敗",
+      "kind": "変更の不備",
+      "reason": "CHANGESの例",
+      "next": "作業領域を見て、`retry`するか`discard`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 11,
+          "started_at": "2027-01-05T10:50:00+00:00",
+          "ended_at": "2027-01-05T10:55:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "title": "題名12",
+      "state": "失敗",
+      "kind": "認証エラー",
+      "reason": "AUTHの例",
+      "next": "Claudeのトークンを置き直して`resume`し、`retry`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 12,
+          "started_at": "2027-01-05T11:00:00+00:00",
+          "ended_at": "2027-01-05T11:05:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "title": "題名13",
+      "state": "失敗",
+      "kind": "そのほかの失敗",
+      "reason": "OTHERの例",
+      "next": "`status`と`logs`で理由を見て、直してから`retry`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 13,
+          "started_at": "2027-01-05T11:10:00+00:00",
+          "ended_at": "2027-01-05T11:15:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "title": "題名14",
+      "state": "判断待ち",
+      "kind": "開発者の判断が必要",
+      "reason": "QUESTIONの例",
+      "next": "コメントか本文で答え、`agent:ready`を付け直す",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 14,
+          "started_at": "2027-01-05T11:20:00+00:00",
+          "ended_at": "2027-01-05T11:25:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "title": "題名15",
+      "state": "判断待ち",
+      "kind": "受け入れ条件がない",
+      "reason": "CRITERIAの例",
+      "next": "本文に受け入れ条件を書き、`agent:ready`を付け直す",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 15,
+          "started_at": "2027-01-05T11:30:00+00:00",
+          "ended_at": "2027-01-05T11:35:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "title": "題名16",
+      "state": "判断待ち",
+      "kind": "秘密らしい文字列",
+      "reason": "SECRETの例",
+      "next": "作業領域で場所を確かめ、直し方をコメントに書いて、`agent:ready`を付け直す",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 16,
+          "started_at": "2027-01-05T11:40:00+00:00",
+          "ended_at": "2027-01-05T11:45:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "title": "題名17",
+      "state": "利用制限待ち",
+      "kind": "Claudeの利用制限",
+      "reason": "LIMITの例",
+      "next": "解除を待つ。すぐに続けるなら`resume`する",
+      "wake_at": "2027-01-05T15:00:00+00:00",
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 17,
+          "started_at": "2027-01-05T11:50:00+00:00",
+          "ended_at": "2027-01-05T11:55:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "title": "題名18",
+      "state": "要確認",
+      "kind": "終わり方が分からない",
+      "reason": "LOSTの例",
+      "next": "作業領域とPRを見て、`retry`するか`discard`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 18,
+          "started_at": "2027-01-05T12:00:00+00:00",
+          "ended_at": "2027-01-05T12:05:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "title": "題名19",
+      "state": "要確認",
+      "kind": "記録のないブランチかPRがある",
+      "reason": "FOREIGNの例",
+      "next": "ブランチとPRを見て、続きから始めるなら`retry`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 19,
+          "started_at": "2027-01-05T12:10:00+00:00",
+          "ended_at": "2027-01-05T12:15:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 20,
+      "title": "題名20",
+      "state": "停止",
+      "kind": "停止の操作",
+      "reason": "CANCELLEDの例",
+      "next": "`retry`するか`discard`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 20,
+          "started_at": "2027-01-05T12:20:00+00:00",
+          "ended_at": "2027-01-05T12:25:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 21,
+      "title": "題名21",
+      "state": "停止",
+      "kind": "許可の取り消し",
+      "reason": "REVOKEDの例",
+      "next": "続けるなら`agent:ready`を付け直す。やめるなら`discard`する",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 21,
+          "started_at": "2027-01-05T12:30:00+00:00",
+          "ended_at": "2027-01-05T12:35:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 22,
+      "title": "題名22",
+      "state": "停止",
+      "kind": "PRがマージされずに閉じられた",
+      "reason": "CLOSEDの例",
+      "next": "やり直すなら、理由をコメントに書いて`agent:ready`を付け直す",
+      "wake_at": null,
+      "elapsed": 330.0,
+      "pull": null,
+      "runs": [
+        {
+          "run": 22,
+          "started_at": "2027-01-05T12:40:00+00:00",
+          "ended_at": "2027-01-05T12:45:30+00:00",
+          "seconds": 312.5,
+          "tokens": 50000,
+          "dollars": 0.42,
+          "report": {
+            "outcome": "done",
+            "summary": "足し算を直した。",
+            "pull_request": {
+              "title": "足し算を直す",
+              "body": "Closes #1"
+            },
+            "questions": [],
+            "unverified": [
+              "実機での動作"
+            ],
+            "follow_ups": [
+              {
+                "type": "Task",
+                "title": "引き算も直す",
+                "body": "同じ誤りがある。"
+              }
+            ]
+          },
+          "checks": null,
+          "skills": [
+            "tdd"
+          ]
+        }
+      ]
+    }
+  ]
+}

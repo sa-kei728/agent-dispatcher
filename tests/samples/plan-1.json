@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "start": [
+    {
+      "number": 1,
+      "title": "題名1"
+    }
+  ],
+  "waiting": [
+    {
+      "number": 2,
+      "title": "題名2"
+    }
+  ],
+  "refused": [
+    {
+      "number": 3,
+      "title": "題名3",
+      "reason": "判断待ち: 受け入れ条件がない。見出し「Acceptance Criteria」に書く"
+    }
+  ],
+  "hold": "同時に動くWorkerの上限(1)",
+  "usage": {
+    "5時間枠": {
+      "percent": 10,
+      "resets_at": 1799139600,
+      "recorded_at": "2026-12-30T09:00:00+00:00",
+      "recorded_by": "owner/sample"
+    }
+  },
+  "stop": null,
+  "shared_problem": null
+}

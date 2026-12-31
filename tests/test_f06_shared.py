@@ -221,7 +221,7 @@ class RecordTest(TwoDispatchers):
         path = self.shared().path
         cases = (
             (lambda path: path.write_bytes(b"not a database" * 100), "file is not a database", "別の場所に移す"),
-            (newer, "知らない版の形式(99)", "同じ新しい版に更新する"),
+            (newer, f"形式は99で、このバージョンが対応する形式は{shared.FORMAT}", "同じ新しいバージョンに更新する"),
             (without_table, "no such table", "別の場所に移す"),
             (strange_value, "Expecting", "別の場所に移す"),
             (lambda path: (path.unlink(), path.mkdir()), "unable to open database file", "権限"),
