@@ -25,10 +25,11 @@ Agents read `AGENTS.md` every time, so a rule that they must follow is there too
 | Leave issues with the label `agent:ready`, and their pull requests, to the Agent Dispatcher | [Issues of the Agent Dispatcher](#issues-of-the-agent-dispatcher) |
 | Show with labels and comments which agent works on what, what waits for the user, and what only the user can do | [Who works on what](#who-works-on-what) |
 | Send few requests to other sites, slowly, and stop when a site refuses | [Load on other sites](#load-on-other-sites) |
-| Leave everything that is written to the projects of other people to a person | [Projects of other people](#projects-of-other-people) |
+| Leave everything that is written to the projects of other people to a person, and record their defects with the label `upstream:bug` | [Projects of other people](#projects-of-other-people) |
 | Write each decision in a file of its own, named after its issue | [Records of changes](#records-of-changes) |
 | Keep functions simple, give them types, and write each value in one place | [Maintenance of the code](#maintenance-of-the-code) |
 | Describe the commands, settings, and file formats that others use in one place, and change it together with the code | [Specifications of interfaces](#specifications-of-interfaces) |
+| Raise the version by what changes for the users, and go on reading every data format that was released | [Versions and compatibility](#versions-and-compatibility) |
 | Set a feature to `完了` only when tests name every acceptance condition and have passed | [AGENTS.md](../AGENTS.md) |
 
 ### What to ask the user
@@ -130,12 +131,13 @@ Several agents can work in one repository at the same time, and on GitHub all of
 | `agent:chat` | An agent in a chat session works on it | Before the work starts | After the merge, or when the work stops |
 | `needs:user` | It waits for an answer of the user | When you ask | When the answer is there |
 | `user:todo` | Only the user can do it, and it can wait | When you see that it needs a person | When the user has done it |
+| `upstream:bug` | It is about a defect in a project of other people | When you record the defect | Never, also when the issue is closed. See [Projects of other people](#projects-of-other-people) |
 
 - Before you start, read the labels and the newest comments of the issue, and the list of open pull requests. When another agent has the issue, leave it alone and tell the user. When a pull request changes the same functions, agree with its agent on the order, or wait until it is merged.
 - With `agent:chat`, write a comment: which session it is, what it will do, and the name of the branch. Then read the comments again. If another session was faster, it keeps the issue.
 - Work without an issue gets a draft pull request with the label, as soon as there is a first commit.
 - `needs:user` belongs on the pull request if there is one, and otherwise on the issue. Write the question there in one line.
-- With `needs:user` and with `user:todo`, assign the user together with the label, so that they find it in the list of what is assigned to them, and take both off together: `gh issue edit 12 --add-label needs:user --add-assignee @me`, and later `--remove-label` and `--remove-assignee`. For a pull request it is `gh pr edit`. `@me` is the user, because the agents act with their account. Do not assign the user for `agent:ready` and `agent:chat`.
+- With `needs:user` and with `user:todo`, assign the user together with the label, so that they find it in the list of what is assigned to them, and take both off together: `gh issue edit 12 --add-label needs:user --add-assignee @me`, and later `--remove-label` and `--remove-assignee`. For a pull request it is `gh pr edit`. `@me` is the user, because the agents act with their account. Do not assign the user for `agent:ready` and `agent:chat`. An open issue with `upstream:bug` keeps the user as its assignee, also without the other two labels.
 - `user:todo` belongs on issues with work that only a person can do, such as a purchase, a test with real hardware, or a decision that stops nobody now. When work waits for the answer, use `needs:user` instead. When only a part needs a person, make that part an issue of its own.
 - With `user:todo`, write a comment that starts with `人の作業:`. Say in its first line what to do first, and when it becomes possible. When that changes, write a new comment. Agents leave these issues alone, and they never get `agent:ready`.
 - When you merge a pull request, write a comment in it: which session merged it, and what the user agreed to, or that no question was needed. Do not copy the conversation.
@@ -149,9 +151,10 @@ The user sees everything that is in progress or waits for an answer, in all repo
 is:open user:OWNER label:"needs:user"
 is:open user:OWNER label:"user:todo"
 is:open user:OWNER label:"agent:chat","agent:ready"
+is:open user:OWNER label:"upstream:bug"
 ```
 
-The command [`add`](install.md) creates `agent:chat`, `needs:user`, and `user:todo` in a target repository, and the script for the [settings on GitHub](#8-settings-on-github) creates them in this one.
+The command [`add`](install.md) creates `agent:chat`, `needs:user`, and `user:todo` in a target repository, and the script for the [settings on GitHub](#8-settings-on-github) creates them and `upstream:bug` in this one.
 
 Every Friday at about 18:23 in Japan, GitHub Actions writes the open issues with `user:todo` into a comment of the issue `人の作業の一覧`, with the first line of each `人の作業:` comment. It writes nothing when there are none. The owner of the repository is assigned to that issue, so GitHub notifies them, also on a phone with the GitHub app. If an organization owns the repository, put the name of a person into `.github/workflows/user-todo.yml`. The schedule can stop like that of the [monthly inspection](#7-monthly-inspection).
 
@@ -253,6 +256,16 @@ Open source projects get many reports and changes that an agent wrote, and their
 - **Leave no trace by accident:** GitHub shows a link from a public issue, pull request, or comment in the project that it leads to. Write such a link with `redirect.github.com` instead of `github.com`.
 - **What is allowed:** read their code, documents, and issues, look for the cause of a problem, and work around it in this project. Record what you found in an issue of this project. When something is left that only a person can do, use [`user:todo`](#who-works-on-what).
 
+A defect in such a project gets an issue here, so that the user finds in one place what there is to report and what became of it:
+
+- **One issue for each defect, with the label `upstream:bug` and the user as the assignee.** This also holds when it is only suspected, and when it is not decided whether to report it. The draft, the report, and a correction that the user writes for the project belong to the same issue. Work in this project, such as a workaround, is an issue of its own without the label.
+- **The label says what the issue is about, and `user:todo` says that the user has something to do now:** decide, report, answer a question of the project, or write the correction. Use both together then.
+- **While the project has to act,** take off only `user:todo`. The user stays the assignee. Write a comment with the link to the report and what the issue waits for. When the user has something to do again, put `user:todo` back on, with its comment.
+- **Close the issue** when the project has corrected the defect, when it has declined to, or when the user has decided not to report it. Say in a comment which one it is, with the version or the commit, or the reason. A report alone does not close it. When work is left here, such as an update or a workaround to remove, create its issue first.
+- **A vulnerability is an exception:** do not write it into a public issue. Tell the user.
+
+To see only what waits for other projects, search for `is:open user:OWNER label:"upstream:bug" -label:"user:todo"`. The [monthly inspection](#7-monthly-inspection) looks at how these reports stand.
+
 ### Links to web pages
 
 When the user has to fill in a web page, such as the one that creates a token, a good link saves them the search and the typing.
@@ -288,13 +301,41 @@ Compare the rulesets with their files after each change, and in the [monthly ins
 
 Never write passwords, keys, personal data, or internal addresses into a commit or an issue. They stay in the history after you delete them.
 
+When a secret has leaked, tell the user at once, but not in a public issue. Then, in this order: make the old one invalid, make a new one, and look into the audit log for what was done with the old one. To delete the text that showed it is not enough.
+
 ## 4. Releases
 
-- Versions look like `v1.2.3`. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working. There is no release yet. What has to be true before 1.0 is decided after Phase 4 of the [plan](STATUS.md).
+- Versions look like `v1.2.3`. [Versions and compatibility](#versions-and-compatibility) says which number to raise. There is no release yet.
 - A person agrees before a version is tagged, and again before it is published.
 - Never move or delete the tag of a release. If something fails after the tag, correct it and use the next version. One name must not stand for two contents.
 - Write the notes of a release in English and in Japanese, and put both into the text of the release, English first. The page of the releases on GitHub cannot switch the language. When a script adds a list of changes, one list is enough for both.
 - When a release has a serious problem, do not delete it. Write the problem, the versions that have it, and what to do instead at the top of its notes, in both languages. Publish a corrected version, and link to it. If it is a vulnerability, publish the corrected version first.
+
+### Versions and compatibility
+
+Users want to know whether they can update without changing anything, and whether their data survives. The number and the release notes have to answer that. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working.
+
+| | Until 1.0 | From 1.0 on |
+|---|---|---|
+| Incompatible change | The middle number: `v0.5.0` to `v0.6.0` | The first number: `v1.5.0` to `v2.0.0` |
+| New feature, or the announcement that something goes away | The middle number | The middle number |
+| Only corrections | The last number | The last number |
+| Announcement before something goes away or changes | Not needed. The change can come at once | At least one release that still has it and shows a warning. It goes away when the first number goes up |
+
+Only this table differs before and after 1.0. Until 1.0 the form is still being found, so changes are quick. Version 1.0 is the promise not to break anything without an announcement. All other rules hold from the first release, because the data of the users stays with them.
+
+- **Version 1.0** needs all of this: the requirements with the highest priority are met, the checks with real hardware that they need are done, the documents of the interfaces and their tests are complete, the release before had no incompatible change, and the user agrees. What else has to be true in this project is decided after Phase 4 of the [plan](STATUS.md).
+- **What is covered:** what the documents in `docs/interfaces/` describe. Say there also what is not covered. Of a command, the names, options, defaults, exit codes, and JSON output are covered. The wording that it shows to people is not.
+- **Same form, other meaning:** a change of a default, a unit, or a meaning is incompatible, also when nothing looks different.
+- **Corrections:** bringing the behaviour back to what the document says is a correction. Changing what the document promises is not.
+- **Supported environments:** to stop supporting an operating system, a framework, or a version of one is incompatible, because the user has to change their environment.
+- **Numbers of formats:** give saved files, JSON for other programs, and protocols a number of their own from the first release on, apart from the version of the product. Raise it when an older program would read the data wrongly. A new field that can be ignored does not raise it.
+- **Old data:** a new version reads every format that was ever released, also one from before 1.0. To stop reading one is incompatible, and needs a way to convert the data.
+- **Newer data:** refuse a number that the program does not know, and show both numbers. Never guess, and leave the data as it is.
+- **Unknown fields:** ignore them in data that a program writes, so that new fields break nothing. In settings that a person writes, they are an error, because they are usually a typing mistake.
+- **Samples:** keep a sample of every released format in the repository. A test reads all of them on each run of the CI.
+- **Release notes:** always have a section about incompatible changes that says what the user has to do. Write "None" when there are none: until 1.0, the number does not tell them apart from new features.
+- **Vulnerabilities:** a correction may break compatibility without an announcement. The rules for the number and the release notes still hold.
 
 ### Checklist before a release
 
@@ -318,7 +359,7 @@ Only the newest release gets fixes. [SECURITY.md](../SECURITY.md) says how to re
 - An update that fixes a known vulnerability comes at once. Look at it first.
 - Dependabot does not see the versions that are fixed by hand: `srt` in `docs/install.md` and the CI, and the oldest Claude Code in `agent_dispatcher/worker.py`. The isolation depends on both, so run all tests of F06 when you raise them.
 - `--before` in the command that installs `srt` fixes the versions of what `srt` needs, too. The date is in `agent_dispatcher/add.py`, `docs/install.md`, `docs/ja/install.md`, and the CI, and a test compares them. Raise it together with `srt`, and at once when a vulnerability of one of them concerns the isolation. Nothing reports that by itself, so look at it in the monthly inspection. Choose a day that is over, so that no version can still be added.
-- Support one version of a large base, such as Ubuntu or Python, at a time. Raise it in a change of its own, with an issue: read its migration guide, run every test, and record the decision.
+- Support one version of a large base, such as Ubuntu or Python, at a time. Raise it in a change of its own, with an issue: read its migration guide, run every test, and record the decision. When users have to change their environment for it, it is an [incompatible change](#versions-and-compatibility).
 
 ## 7. Monthly inspection
 
@@ -347,7 +388,7 @@ gh workflow run inspection.yml
 | Private vulnerability reporting | On | See [Support](#5-support) |
 | Default permission of GitHub Actions | Read only | Less damage if a workflow is taken over |
 | Wiki | Off | See section 9 |
-| Labels `agent:chat`, `needs:user`, `user:todo` | Exist | See [Who works on what](#who-works-on-what) |
+| Labels `agent:chat`, `needs:user`, `user:todo`, `upstream:bug` | Exist | See [Who works on what](#who-works-on-what) |
 
 On Windows, write `py` instead of `python3`. The script needs GitHub CLI, signed in as an administrator.
 
@@ -360,6 +401,11 @@ python3 scripts/setup_github.py          # show what would change, ask, and then
 - It turns the switches of the table on or off. It creates missing labels and rulesets, but never changes those that exist: it says what differs. Then correct GitHub, or the file.
 - Some settings need a public repository or a paid plan. The script marks them with `[not here]` and goes on.
 - A ruleset can also be imported by hand: **Settings** > **Rules** > **Rulesets** > **New ruleset** > **Import a ruleset**, with a file from `.github/rulesets/`.
+
+For the workflows in `.github/workflows/`:
+
+- Pin each action to its full commit SHA, and give `permissions` only what the workflow needs.
+- Never run code from outside, such as that of a pull request from a fork, where it can read secrets. This is the danger of `pull_request_target` and `workflow_run`.
 
 ## 9. Change a rule
 
@@ -379,10 +425,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `0dfa39d`
+Taken in up to this commit of the template: `90e6f27`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/0dfa39d...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/90e6f27...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
