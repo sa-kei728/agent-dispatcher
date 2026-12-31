@@ -140,7 +140,10 @@ class Shared:
     def _is_empty(self, db: sqlite3.Connection) -> bool:
         found = db.execute("PRAGMA user_version").fetchone()[0]
         if found not in (0, FORMAT):
-            raise self._error(f"知らない版の形式({found})", "すべてのDispatcherを、同じ新しい版に更新する")
+            raise self._error(
+                f"ファイルの形式は{found}で、このバージョンが対応する形式は{FORMAT}",
+                "すべてのDispatcherを、同じ新しいバージョンに更新する",
+            )
         return found == 0
 
     def _error(self, reason: str, how: str) -> SharedError:

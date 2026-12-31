@@ -22,6 +22,10 @@ from agent_dispatcher.worker import PROGRAMS, Check, IsolationError, Workers, pr
 from agent_dispatcher.workspace import Workspaces
 
 CHECK = 0  # no issue has this number, so check can use its folders
+# The forms of the JSON. Each command has its own, so that a change of one leaves the readers of the other alone.
+# docs/interfaces/cli.md says when a number goes up.
+PLAN_FORMAT = 1
+STATUS_FORMAT = 1
 FAILURES = (AddError, GitHubError, StoreError, IsolationError, OSError, subprocess.SubprocessError)
 
 
@@ -102,6 +106,7 @@ def plan_command(config, args):
             return {"number": issue.number, "title": issue.title}
 
         show_json({
+            "format": PLAN_FORMAT,
             "start": [brief(issue) for issue in plan.start],
             "waiting": [brief(issue) for issue in plan.waiting],
             "refused": [brief(issue) | {"reason": reason} for issue, reason in plan.refused],
@@ -334,6 +339,7 @@ def status_command(config, args):
         chosen = [record for number, record in sorted(records.items()) if args.number in (None, number)]
         known = Shared(config, store).known()
         answer = {
+            "format": STATUS_FORMAT,
             "repository": config.repository, "running": is_running(config), "paused": store.fact("paused", False),
             "usage": known.usage, "hold": known.hold, "shared_problem": known.problem, "chat": store.fact("chat", []),
             "tasks": [describe_task(config, record, store.results(record.issue)) for record in chosen],

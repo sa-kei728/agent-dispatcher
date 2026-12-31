@@ -45,7 +45,13 @@ Only `add` asks questions, so it needs a terminal. All others work without one.
 
 ## JSON
 
-`plan` and `status` print one JSON object with `--json`. A field without a value is `null`, and is not left out. Later versions may add fields.
+`plan` and `status` print one JSON object with `--json`. A field without a value is `null`, and is not left out.
+
+`format` is the number of the form of this output. Each of the two commands has its own, apart from the version of the product.
+
+- It goes up when a program that knows the older number would read the output wrongly: when a field goes away, when its name, type, unit, or meaning changes, or when a [state](#states-and-reasons) is added.
+- It stays the same for a new field, a new reason, or another wording of a text for a person. Ignore fields that you do not know, and accept reasons that you do not know.
+- When you find a number that you do not know, stop, and show it with the numbers that you know.
 
 A name such as `tasks[].number` means the field `number` of each entry of the list `tasks`. Times are texts in the form of ISO 8601, in UTC, unless the table says something else.
 
@@ -53,6 +59,7 @@ A name such as `tasks[].number` means the field `number` of each entry of the li
 
 | Field | Type | Meaning |
 |---|---|---|
+| `format` | integer | Number of the form of this output. Now 1 |
 | `start` | list | The tasks that start now, in their order |
 | `start[].number` | integer | Number of the issue |
 | `start[].title` | text | Title of the issue |
@@ -72,6 +79,7 @@ A name such as `tasks[].number` means the field `number` of each entry of the li
 
 | Field | Type | Meaning |
 |---|---|---|
+| `format` | integer | Number of the form of this output. Now 1 |
 | `repository` | text | The target repository, as `owner/name` |
 | `running` | true or false | Whether the Dispatcher runs |
 | `paused` | true or false | Whether `pause` is in force |

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import Enum, StrEnum
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 2  # also goes up with a new state or kind of reason, which an older version cannot read
 SCHEMA = """
 CREATE TABLE task (issue INTEGER PRIMARY KEY, title TEXT NOT NULL, approved_at TEXT NOT NULL, pull INTEGER,
                    state TEXT NOT NULL, kind TEXT, reason TEXT NOT NULL, wake_at TEXT, attempts INTEGER NOT NULL, notice TEXT);
@@ -135,7 +135,9 @@ class Store:
                 self.close()
                 self.db = None
             elif version != SCHEMA_VERSION:
-                raise StoreError(f"状態のファイルの版が違います({version}): {path}")
+                raise StoreError(
+                    f"状態のファイルの形式は{version}で、このバージョンが対応する形式は{SCHEMA_VERSION}です: {path}"
+                )
         except (OSError, sqlite3.Error) as error:
             raise StoreError(f"状態のファイルを使えません: {path}: {error}") from None
 

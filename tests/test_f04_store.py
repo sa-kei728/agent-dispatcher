@@ -11,7 +11,7 @@ from pathlib import Path
 import helpers  # noqa: F401  # finds the package
 
 from agent_dispatcher.loop import Lock
-from agent_dispatcher.store import MOVES, State, Store, StoreError
+from agent_dispatcher.store import MOVES, SCHEMA_VERSION, State, Store, StoreError
 
 ROOT = Path(__file__).resolve().parent.parent
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -50,7 +50,7 @@ class StoreTest(unittest.TestCase):
             db.execute("PRAGMA user_version = 99")
         db.close()
         for read_only in (True, False):
-            with self.assertRaisesRegex(StoreError, "版が違います"):
+            with self.assertRaisesRegex(StoreError, f"形式は99で、.*対応する形式は{SCHEMA_VERSION}です"):
                 Store(self.path, read_only)
 
     def test_f04_5_a_crash_before_the_tables_exist(self):
