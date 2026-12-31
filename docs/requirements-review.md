@@ -79,7 +79,7 @@
 | [Baton](https://github.com/mraza007/baton) | 一番近い。GitHub Issueを確認し、Worktreeで`claude -p`を並行して動かす。Python、MITライセンス | ソースコードを読む限り、再起動すると状態を読み直さず、PRを作った後も開いているIssueを再び選ぶ。依存関係と隔離がなく、Workerが開発者の権限でpushする。最後の更新は2026年3月 |
 | [Symphony](https://github.com/openai/symphony) | 確認の順番、再試行、停止の仕様が詳しい。Apache-2.0 | Codex向けで、公開されている実装は「信頼できる環境での試用」とされている。状態を保存しない |
 | [Code Conductor](https://github.com/ryanmac/code-conductor)、[Vibe Kanban](https://github.com/BloopAI/vibe-kanban)、[Claude Squad](https://github.com/smtg-ai/claude-squad) | Worktreeによる並行作業 | 順に、最後の更新が2026年3月、開発の終了を発表、人が操作する画面が中心 |
-| pstack-jp | 1つのタスクの中での進め方 | タスクの選択や常駐はしない。Workerの中で使うかは、対象リポジトリのルールに任せる |
+| pstack-jp | 1つのタスクの中での進め方 | タスクの選択や常駐はしない。Workerの中で使うかは、対象リポジトリのルールに任せる。例外は、設定で渡す2つのスキルの手順([D-128](decisions/D-128.md)) |
 
 Batonを直して使うことも考えました。状態、権限、作業領域、検証という中心の部分をすべて作り直すことになるので、勧めません。
 

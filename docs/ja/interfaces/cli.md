@@ -110,6 +110,7 @@ agent-dispatcher [--config <名前>] <コマンド>
 | `tasks[].runs[].checks[].result` | 文字列 | `成功`、`未確認`(通ったが、省かれたものがある)、`失敗`のどれか |
 | `tasks[].runs[].checks[].detail` | 文字列 | `成功`ではない理由。空のこともある |
 | `tasks[].runs[].checks[].first` | 文字列 | 2回目の結果のとき、1回目が失敗した理由。1回だけなら空 |
+| `tasks[].runs[].skills` | 文字列の一覧 | Workerに渡した[スキル](worker.md#スキル)の名前。渡さなかったとき、動いている間、結果を残さずに終わったときは空 |
 
 ### 状態と理由の区分
 

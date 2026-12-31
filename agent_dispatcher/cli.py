@@ -293,7 +293,7 @@ def describe_run(row):
     return {
         "run": number, "started_at": started, "ended_at": ended, "seconds": result.get("seconds"),
         "tokens": sum(counts) if counts else None, "dollars": result.get("dollars"), "report": result.get("report"),
-        "checks": result.get("checks"),
+        "checks": result.get("checks"), "skills": result.get("skills") or [],
     }  # fmt: skip
 
 

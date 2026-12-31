@@ -5,6 +5,8 @@ import tomllib
 from dataclasses import MISSING, dataclass, field, fields
 from pathlib import Path
 
+from agent_dispatcher import guides
+
 CONFIG_DIR = Path("~/.config/agent-dispatcher")
 STATE_DIR = Path("~/.local/state/agent-dispatcher")
 # A Worker never gets these, not even when the configuration names them.
@@ -83,6 +85,7 @@ def pattern(value):
 
 
 REPOSITORY = text(r"[A-Za-z0-9-]+/(?!\.+$)[A-Za-z0-9._-]+", "所有者/リポジトリの形の名前")
+SKILLS = text("|".join(guides.CHOICES), f"{'、'.join(guides.CHOICES)}のどれか")
 HOST = text(r"(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}", "example.comか*.example.comの形のホスト名")
 
 
@@ -122,6 +125,7 @@ class Config:
         headings, {"Feature": "Acceptance Criteria", "Bug": "期待した動作", "Task": "完了の条件"}
     )
     secret_patterns: tuple[str, ...] = setting(listed(pattern), ())
+    skills: str = setting(SKILLS, guides.NONE)
     github_token_file: Path = setting(private_path, CONFIG_DIR / "github-token")
     claude_token_file: Path = setting(private_path, CONFIG_DIR / "claude-token")
     limits: Limits = field(default_factory=Limits)

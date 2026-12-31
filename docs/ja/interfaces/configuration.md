@@ -46,6 +46,7 @@ not_run = "skipped="
 | `requirement_files` | 文字列の一覧 | `[]` | 要求を定めたファイル。リポジトリの先頭からのパスで書く。変わったものがあれば、プルリクエストの先頭に示す |
 | `acceptance_headings` | 文字列の表 | `{ Feature = "Acceptance Criteria", Bug = "期待した動作", Task = "完了の条件" }` | Issueの型ごとの、受け入れ条件を書く見出し。型がないか、ほかの型のIssueには、このどれかが要る。書くと、既定値の全体が置き換わる |
 | `secret_patterns` | 文字列の一覧 | `[]` | 秘密とみなす形式の追加。Pythonの正規表現で書く。空の文字列に合うものは誤り |
+| `skills` | 文字列 | `"none"` | スキル`tdd`と`benchmark-checklist`の[手順](worker.md#スキル)を渡すタスク。`none`(渡さない)、`half`(番号が奇数のIssue)、`all`(すべて)のどれか |
 | `github_token_file` | 文字列 | `"~/.config/agent-dispatcher/github-token"` | GitHubのトークンのファイル。対象リポジトリごとに、別のものを使う |
 | `claude_token_file` | 文字列 | `"~/.config/agent-dispatcher/claude-token"` | Claude Codeのトークンのファイル。同じファイルを使うDispatcherは、Claudeの利用枠について分かったことを共有する。リンクは、その先のファイルとして扱う |
 
