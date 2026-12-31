@@ -89,6 +89,7 @@ This part is not for an agent that the Dispatcher started: it works only on its 
 ### Before you finish
 
 - Run the relevant checks. Report the result first, and what was not checked last.
+- In an answer to the user, write each issue and pull request as a link, never only as a number. When they have to read or answer something, [link the comment itself](docs/rules.md#links-to-web-pages).
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
 - Correct the current state and the next step in `docs/STATUS.md` when they changed. Keep `次の一手` a numbered list, with the next step first.
 - Use the sections of `.github/pull_request_template.md` for every pull request, in Japanese.
