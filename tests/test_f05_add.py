@@ -198,7 +198,9 @@ class AddTest(CommandTest):
 
     def test_the_labels_are_those_of_the_rules(self) -> None:
         settings = json.loads((ROOT / ".github/repository-settings.json").read_text(encoding="utf-8"))
-        self.assertEqual([add.Label(**label) for label in settings["labels"]], list(add.LABELS[-3:]))
+        # `add` leaves out `upstream:bug`: docs/rules.md wants it only in this repository.
+        labels = [add.Label(**label) for label in settings["labels"] if label["name"] != "upstream:bug"]
+        self.assertEqual(labels, list(add.LABELS[-3:]))
 
     def test_the_ci_installs_the_same_srt(self) -> None:
         text = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
