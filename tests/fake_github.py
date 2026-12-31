@@ -21,6 +21,8 @@ def connection(nodes):
 class FakeGitHub:
     def __init__(self, repository=REPOSITORY):
         self.repository = repository
+        # A thread that starts git while a test changes os.environ gets "Bad address", so give it a copy.
+        self.environment = dict(os.environ)
         self.issues, self.branches, self.pulls, self.requests, self.origin = {}, [], [], [], None
         self.clock = datetime.now(UTC).replace(microsecond=0) - timedelta(days=2)
         self.labels = ["bug"]  # of the repository
@@ -121,7 +123,8 @@ class FakeGitHub:
         if not self.origin:
             return self.branches
         command = ["git", "-C", self.origin, "for-each-ref", "--format=%(refname:short)", "refs/heads/agent"]
-        return subprocess.run(command, check=True, capture_output=True, text=True).stdout.split()
+        done = subprocess.run(command, check=True, capture_output=True, text=True, env=self.environment)
+        return done.stdout.split()
 
     @staticmethod
     def page(found, variables, size, make=lambda item: item):

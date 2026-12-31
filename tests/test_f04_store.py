@@ -10,7 +10,7 @@ from pathlib import Path
 
 import helpers  # noqa: F401  # finds the package
 
-from agent_dispatcher.loop import Lock
+from agent_dispatcher.lock import Lock
 from agent_dispatcher.store import MOVES, SCHEMA_VERSION, State, Store, StoreError
 
 ROOT = Path(__file__).resolve().parent.parent

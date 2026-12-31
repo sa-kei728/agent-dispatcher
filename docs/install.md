@@ -92,6 +92,8 @@ All settings are in [Configuration](interfaces/configuration.md). A change takes
 systemctl --user restart agent-dispatcher@<name>
 ```
 
+**More than one target repository:** each has its own service, but all share the memory of the PC. A task waits when the sum of `limits.memory_gb` of the tasks at work, over all repositories, would exceed that memory. `plan` and `status` show the limit and the sum. To keep some memory for other programs, write a lower limit into `~/.config/agent-dispatcher/common.toml`, such as `memory_gb = 12`, and restart all services. [Configuration](interfaces/configuration.md#the-common-file) has the details. Keep all services on the same version: while an older one runs, the others may start nothing, and say so.
+
 ## 4. Keep it running
 
 ```sh

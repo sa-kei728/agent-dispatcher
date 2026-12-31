@@ -14,10 +14,12 @@ from agent_dispatcher import config as configuration
 from agent_dispatcher import github as remote
 from agent_dispatcher.add import AddError, prepare, start_service
 from agent_dispatcher.github import GitHubError
-from agent_dispatcher.loop import Dispatcher, Lock, say
+from agent_dispatcher.lock import Lock
+from agent_dispatcher.loop import Dispatcher, say
+from agent_dispatcher.memory import Memory
 from agent_dispatcher.shared import STOP, WINDOWS, Known, Shared
 from agent_dispatcher.store import Store, StoreError
-from agent_dispatcher.tasks import CHAT, READY, Plan, make_plan
+from agent_dispatcher.tasks import CHAT, READY, Plan, Room, make_plan
 from agent_dispatcher.worker import PROGRAMS, Check, IsolationError, Workers, program, read_events, version
 from agent_dispatcher.workspace import Workspaces
 
@@ -68,7 +70,25 @@ def show_known(known: Known) -> None:
         print(f"  新しい起動を止めている理由: {known.problem}")
 
 
-def show_plan(plan: Plan, known: Known) -> None:
+def look_at_memory(config: configuration.Config, shared: Shared) -> Room:
+    return Memory(config, configuration.load_common().memory_gb, shared).look()
+
+
+def described_room(room: Room) -> dict[str, Any]:
+    """Return the memory of the PC for the JSON."""
+    return {"limit_gb": room.limit, "used_gb": room.used, "first": room.first, "problem": room.problem}
+
+
+def show_room(room: Room, known: Known) -> None:
+    """Print the memory that all Dispatchers of the PC share."""
+    print(f"  全体のメモリ: {'不明' if room.used is None else room.used}/{room.limit} GB")
+    if room.first:
+        print(f"  全体のメモリの空きを先に待っている対象リポジトリ: {room.first}")
+    if room.problem and room.problem != known.problem:
+        print(f"  新しい起動を止めている理由: {room.problem}")
+
+
+def show_plan(plan: Plan, known: Known, room: Room) -> None:
     print("次に始めるタスク" if plan.start else "いま始めるタスクはありません")
     for place, issue in enumerate(plan.start, 1):
         print(f"  {place}. #{issue.number} {issue.title}")
@@ -81,11 +101,13 @@ def show_plan(plan: Plan, known: Known) -> None:
         for issue, reason in plan.refused:
             print(f"  #{issue.number} {issue.title}\n      {reason}")
     show_known(known)
+    show_room(room, known)
 
 
-def current_plan(config: configuration.Config) -> tuple[Plan, Known]:
+def current_plan(config: configuration.Config) -> tuple[Plan, Known, Room]:
     with opened(config, read_only=True) as store:
-        snapshot, known = connect(config).snapshot(), Shared(config, store).known()
+        shared = Shared(config, store)
+        snapshot, known, room = connect(config).snapshot(), shared.known(), look_at_memory(config, shared)
         plan = make_plan(
             snapshot,
             store.records(),
@@ -94,12 +116,13 @@ def current_plan(config: configuration.Config) -> tuple[Plan, Known]:
             store.start_times(),
             known,
             store.fact("paused", False),
+            room,
         )
-        return plan, known
+        return plan, known, room
 
 
 def plan_command(config, args):
-    plan, known = current_plan(config)
+    plan, known, room = current_plan(config)
     if args.json:
 
         def brief(issue):
@@ -111,9 +134,10 @@ def plan_command(config, args):
             "waiting": [brief(issue) for issue in plan.waiting],
             "refused": [brief(issue) | {"reason": reason} for issue, reason in plan.refused],
             "hold": plan.hold, "usage": known.usage, "stop": known.hold, "shared_problem": known.problem,
+            "memory": described_room(room),
         })  # fmt: skip
     else:
-        show_plan(plan, known)
+        show_plan(plan, known, room)
     return 0
 
 
@@ -221,12 +245,14 @@ def run_command(config, args):
             raise StoreError(f"{config.repository}のDispatcherは、もう動いています")
         github = connect(config)
         configuration.read_token(config.claude_token_file)
+        memory_gb = configuration.load_common().memory_gb
         # Without network the Dispatcher still starts and waits, so it does not check GitHub and Claude here.
         if failed_checks(config, CHECKS[:3], say):
             return 1
         with opened(config) as store:
             say(f"{config.repository}のDispatcherを始めます")
-            Dispatcher(config, store, github, Workspaces(config, github.token), Workers(config)).run(args.once)
+            workspaces, workers = Workspaces(config, github.token), Workers(config)
+            Dispatcher(config, store, github, workspaces, workers, memory_gb).run(args.once)
             say("Dispatcherを終わります")
     return 0
 
@@ -320,11 +346,12 @@ def shown(value, pattern):
     return "不明" if value is None else pattern.format(value)
 
 
-def show_summary(answer: dict[str, Any], known: Known) -> None:
+def show_summary(answer: dict[str, Any], known: Known, room: Room) -> None:
     """Print what `status` tells about the Dispatcher as a whole."""
     paused = "(一時停止中)" if answer["paused"] else ""
     print(f"{answer['repository']}: {'動いています' if answer['running'] else '動いていません'}{paused}")
     show_known(known)
+    show_room(room, known)
     if answer["chat"]:
         print(
             f"  {CHAT}が付いている(新しく始めない。動いているものは続ける): {'、'.join(f'#{number}' for number in answer['chat'])}"
@@ -337,17 +364,19 @@ def status_command(config, args):
         if args.number is not None and args.number not in records:
             raise StoreError(f"#{args.number}の記録はありません")
         chosen = [record for number, record in sorted(records.items()) if args.number in (None, number)]
-        known = Shared(config, store).known()
+        shared = Shared(config, store)
+        known, room = shared.known(), look_at_memory(config, shared)
         answer = {
             "format": STATUS_FORMAT,
             "repository": config.repository, "running": is_running(config), "paused": store.fact("paused", False),
             "usage": known.usage, "hold": known.hold, "shared_problem": known.problem, "chat": store.fact("chat", []),
+            "memory": described_room(room),
             "tasks": [describe_task(config, record, store.results(record.issue)) for record in chosen],
         }  # fmt: skip
     if args.json:
         show_json(answer)
         return 0
-    show_summary(answer, known)
+    show_summary(answer, known, room)
     for task in answer["tasks"]:
         minutes = shown(task["elapsed"] and task["elapsed"] / 60, "{:.0f}分")
         print(f"#{task['number']} {task['title']}\n  {task['state']}、経過{minutes}、PR: {task['pull'] or 'なし'}")

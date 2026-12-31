@@ -1,6 +1,5 @@
 """Repeat: look at the Workers, look at GitHub, start what may start."""
 
-import fcntl
 import shutil
 import subprocess
 import sys
@@ -10,9 +9,10 @@ from datetime import UTC, datetime
 from agent_dispatcher import guides
 from agent_dispatcher.config import ConfigError
 from agent_dispatcher.github import GitHubError
+from agent_dispatcher.memory import Memory
 from agent_dispatcher.publish import Publisher, wait
 from agent_dispatcher.shared import STOP, Shared, Told
-from agent_dispatcher.store import Kind, State
+from agent_dispatcher.store import Kind, Record, State
 from agent_dispatcher.tasks import CHAT, READY, branch_name, make_plan
 from agent_dispatcher.worker import (
     AGAIN,
@@ -31,53 +31,21 @@ from agent_dispatcher.workspace import ChangesError, WorkspaceError
 
 
 LOOK_SECONDS = 1  # how often to look at the Workers between two rounds
-LOCK_SECONDS = 1  # how long to wait for commands that only look whether a Dispatcher runs
 
 
 def say(text):
     print(f"{datetime.now().astimezone():%Y-%m-%d %H:%M:%S} {text}", file=sys.stderr, flush=True)
 
 
-class Lock:
-    """Only one Dispatcher at a time works on a repository."""
-
-    def __init__(self, folder):
-        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.file = open(folder / "lock", "w", encoding="utf-8")  # stays open while the Dispatcher runs
-
-    def _get(self, kind):
-        try:
-            fcntl.flock(self.file, kind | fcntl.LOCK_NB)
-            return True
-        except BlockingIOError:
-            return False
-
-    def take(self):
-        """Become the Dispatcher. A command that only looks holds the lock for a moment, so one refusal says nothing."""
-        deadline = time.monotonic() + LOCK_SECONDS
-        while not self._get(fcntl.LOCK_EX):
-            if time.monotonic() > deadline:
-                return False
-            time.sleep(0.05)
-        return True
-
-    def is_free(self):
-        """Tell whether no Dispatcher runs. Several commands can look at the same time."""
-        return self._get(fcntl.LOCK_SH)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        self.file.close()
-
-
 class Dispatcher:
-    def __init__(self, config, store, github, workspaces, workers):
+    def __init__(self, config, store, github, workspaces, workers, memory_gb: int):
         self.config, self.store, self.github = config, store, github
         self.workspaces, self.workers = workspaces, workers
         self.publisher = Publisher(config, store, github, workspaces, workers)
-        self.shared, self.problem = Shared(config, store), None
+        self.shared = Shared(config, store)
+        self.problem: str | None = None
+        self.memory = Memory(config, memory_gb, self.shared)
+        self.lacking: str | None = None  # why a task had to wait for memory in this round
 
     def write_input(self, issue, record, comments, snapshot, session, moved):
         """Write the files for a Worker, and return nothing. The Worker can only read them."""
@@ -175,9 +143,23 @@ class Dispatcher:
         if ended:
             self.shared.send()  # now, because the next steps can take long
         for record in self.store.records().values():
-            if record.state is State.VERIFYING:
+            if record.state is State.VERIFYING and self.has_memory(record):
                 self.guarded(record, self.publisher.verify, record)
+        self.give_back()
         return self.report(before)
+
+    def has_memory(self, record: Record) -> bool:
+        """Tell whether a task may go on. One that only waits to try again does not count, as with the limit of Workers."""
+        return self.memory.holds(record.issue) or not record.active
+
+    def give_back(self) -> None:
+        self.memory.sync({number for number, record in self.store.records().items() if record.active})
+
+    def regain(self) -> None:
+        """Ask again for the memory of the tasks at work that an earlier Dispatcher left without a Worker."""
+        for number, record in self.store.records().items():
+            if record.active and not self.lacking:
+                self.lacking = self.memory.ask(number, at_work=True)
 
     def guarded(self, record, action, *args):
         """One broken task must not stop the others."""
@@ -221,6 +203,8 @@ class Dispatcher:
 
     def round(self):
         """Do everything once. Without a complete answer from GitHub, nothing new starts."""
+        lacked, self.lacking = self.lacking, None
+        self.regain()
         self.collect()
         self.shared.send()  # what an earlier round could not write
         before = self.states()
@@ -228,27 +212,35 @@ class Dispatcher:
             snapshot = self.github.snapshot()
             self.reflect(snapshot)
             for record in self.store.records().values():
-                if record.state is State.PUBLISHING:
+                if record.state is State.PUBLISHING and self.has_memory(record):
                     self.guarded(record, self.publisher.publish, record, snapshot)
             if not self.store.fact("stopping"):
                 self.start_new(snapshot)
             for record in self.store.records().values():
                 if record.notice:
                     self.publisher.notify(record)
+            if not self.lacking:
+                self.memory.leave()
         except GitHubError as error:
             say(f"GitHubの確認を途中でやめました。次の確認でやり直します: {error}")
+        self.give_back()
+        if self.lacking and self.lacking != lacked:
+            say(f"メモリの空きを待ちます: {self.lacking}")
         self.report(before)
 
     def start_new(self, snapshot):
         known = self.shared.known()
         if known.problem != self.problem:
             self.problem = known.problem
-            say(known.problem or "利用枠の共有の記録を、また使えるようになりました")
+            say(known.problem or "共有の記録を、また使えるようになりました")
         plan = make_plan(snapshot, self.store.records(), self.config, datetime.now(UTC), self.store.start_times(),
                          known, self.store.fact("paused", False))  # fmt: skip
         for issue, kind, text in plan.blocked:
             self.store.refuse(issue.number, issue.title, issue.approval.at, kind, text)
         for issue in plan.start:
+            self.lacking = self.lacking or self.memory.ask(issue.number)
+            if self.lacking:
+                break
             self.start(issue, snapshot)
 
     def at_work(self):
@@ -260,6 +252,7 @@ class Dispatcher:
     def run(self, once=False):
         """Repeat until somebody asks to stop and no Worker is left."""
         self.store.set_fact("stopping", False)
+        self.memory.begin()
         while True:
             self.round()
             if once or (self.store.fact("stopping") and not self.at_work()):

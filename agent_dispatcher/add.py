@@ -121,14 +121,14 @@ def locate(repository: str, name: str | None) -> Target:
     """Find the configuration of a repository, or a free name for a new one."""
     configuration.check_repository(repository)
     folder = CONFIG_DIR.expanduser()
-    known = {path.stem: configuration.load(path) for path in sorted(folder.glob("*.toml"))}
+    known = {path.stem: configuration.load(path) for path in configuration.targets()}
     for stem, config in known.items():
         if config.repository.lower() == repository.lower():
             if name not in (None, stem):
                 raise ConfigError(f"{repository}の設定は、もう別の名前であります: {stem}")
             return Target(config.repository, stem, folder / f"{stem}.toml", config)
     name = name or repository.split("/")[1]
-    if not re.fullmatch(NAME, name):
+    if not re.fullmatch(NAME, name) or name == configuration.COMMON:
         raise ConfigError(f"{name}: 設定の名前に使えません。--config <名前> を、addの前に付けてください")
     if name in known:
         raise ConfigError(

@@ -6,7 +6,7 @@ The file that says which repository the Dispatcher works on, and within which li
 
 ## File
 
-- Each target repository has a file of its own, `~/.config/agent-dispatcher/<name>.toml`, in [TOML](https://toml.io/en/v1.0.0). `<name>` is what `--config` takes.
+- Each target repository has a file of its own, `~/.config/agent-dispatcher/<name>.toml`, in [TOML](https://toml.io/en/v1.0.0). `<name>` is what `--config` takes. It cannot be `common`, which is [the common file](#the-common-file).
 - The Dispatcher reads it at its start. Restart the service after a change.
 - A key that is not listed here is an error, and so is a value of the wrong type or outside the limits. The command then lists all problems, each with its key, does nothing, and ends with the [exit code](cli.md#exit-codes-and-output) 2.
 
@@ -94,3 +94,19 @@ A command that fails runs once more on the unchanged commit, but not after it ra
 - A token file contains the token and nothing else. Blanks and line ends around it do not matter.
 - Only its owner may read it (`chmod 600`). Otherwise the command ends with the exit code 2, and does not show the content.
 - [GitHub](github.md#permissions) says which permissions the token needs.
+
+## The common file
+
+`~/.config/agent-dispatcher/common.toml` holds what applies to all Dispatchers of the PC together. You need it only to change a default. The rules under [File](#file) hold for it too. After a change, restart all services.
+
+```toml
+memory_gb = 12
+```
+
+| Key | Limits | Default | Meaning |
+|---|---|---|---|
+| `memory_gb` | 1 to 1024 | Memory of the PC, rounded down | Sum of `limits.memory_gb` of all tasks at work, in GiB, over all target repositories |
+
+- A task that would exceed the sum waits. When nothing else is at work, it starts even if it is larger than the limit.
+- When more than one Dispatcher waits, the one that has waited longest starts first.
+- The memory of WSL2 is the memory of the PC here. It is less than that of Windows.

@@ -12,7 +12,7 @@
     "var-annotated": 1
   },
   "agent_dispatcher/loop.py": {
-    "no-untyped-def": 22
+    "no-untyped-def": 16
   },
   "agent_dispatcher/probe.py": {
     "no-untyped-def": 8

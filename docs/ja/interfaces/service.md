@@ -47,12 +47,13 @@ Workerと検証コマンドは、1つずつ別のユニット`agent-dispatcher-<
 | `<所有者>--<リポジトリ>/input/<番号>` | Workerに渡すもの。[ファイル](worker.md#ファイル)と、隔離の設定 |
 | `<所有者>--<リポジトリ>/work/<番号>` | タスクの作業領域。中の`repo`が、変更のある複製 |
 | `<所有者>--<リポジトリ>/logs/<番号>/<実行>` | 1回の実行の[ログ](#ログ) |
-| `shared.db` | すべてのDispatcherの、Claudeの使用割合と停止。SQLite。`claude_token_file`のパスごとに分かれる。トークンは入っていない。直接ではなく、`status --json`で読む |
+| `shared.db` | このPCのすべてのDispatcherが共有するもの。SQLite。`claude_token_file`のパスごとに分けた、Claudeの使用割合と停止と、Workerが使ってよい[メモリ](configuration.md#共通の設定ファイル)の量。トークンは入っていない。直接ではなく、`status --json`で読む |
 | `s/<ID>` | 隔離の通信用のソケット |
 
 - 作業領域は、プルリクエストがマージされるか閉じられたときと、`discard`で消えます。ログは、自分で消すまで残ります。
 - `state.db`の形式は2です。別の形式しか知らないDispatcherは、両方の番号を示し、何も変えずに、終了コード1で終わります。
-- `shared.db`の形式は1です。別の形式しか知らないDispatcherと、5秒以内に読めないDispatcherは、新しいWorkerを起動しません。動いているWorkerは続けます。`status`と`plan`が、両方の番号を含む理由と直し方を示し、直れば、操作なしで再開します。
+- `shared.db`の形式は2です。形式1のファイルは、最初に書き込むDispatcherが変換し、隣にコピー`shared.db.format-1`を残します。その後、形式1しか知らないDispatcherは、更新してサービスを再起動するまで、新しいWorkerを起動しません。
+- `shared.db`の形式を知らないDispatcherと、5秒以内に読めないDispatcherは、新しいWorkerを起動しません。動いているWorkerは続けます。`status`と`plan`が、両方の番号を含む理由と直し方を示し、直れば、操作なしで再開します。
 
 ### ログ
 
