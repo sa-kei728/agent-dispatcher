@@ -25,6 +25,7 @@ Agents read `AGENTS.md` every time, so a rule that they must follow is there too
 | Write requirements that can be judged, with a reason, and count the nine indicators | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) |
 | When all open work waits for something outside the project, review the requirements and propose what to do next | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) |
 | When the user has to fill in a web page, give a link that fills in what the site supports, and say what is left to enter by hand | [Links to web pages](#links-to-web-pages) |
+| In an answer to the user, write each issue and pull request as a link, and not only as a number | [Links to web pages](#links-to-web-pages) |
 | Record bugs, features, and later work as issues with a type | [`track-work`](../.claude/skills/track-work/SKILL.md) |
 | Hand work over to the Agent Dispatcher unless a session has to do it, and put work that follows other work in order with "blocked by" | [What to hand over to the Dispatcher](#what-to-hand-over-to-the-dispatcher) |
 | Leave issues with the label `agent:ready`, and their pull requests, to the Agent Dispatcher | [Issues of the Agent Dispatcher](#issues-of-the-agent-dispatcher) |
@@ -288,6 +289,12 @@ When the user has to fill in a web page, such as the one that creates a token, a
 - Give a link that fills in as much as the site supports. Look the parameters up in the documentation of the site, and do not guess them.
 - Say what is left to enter by hand.
 - Never put a secret or personal data in a link.
+
+**In an answer to the user, write each issue and pull request as a link every time,** and not only as a number. With a number alone, they have to search for it on GitHub before they can open it.
+
+- This also holds in tables and lists.
+- When you ask the user to check or answer something, link the comment itself that they should read.
+- Leave the link out only in a text of one short line, such as a notification on a phone.
 
 ## 2. Pull requests
 
