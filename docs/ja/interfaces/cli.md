@@ -74,6 +74,11 @@ agent-dispatcher [--config <名前>] <コマンド>
 | `usage` | オブジェクト | [`status --json`](#status---json)の`usage`と同じ |
 | `stop` | オブジェクトか`null` | [`status --json`](#status---json)の`hold`と同じ |
 | `shared_problem` | 文字列か`null` | [`status --json`](#status---json)の`shared_problem`と同じ |
+| `memory` | オブジェクト | [`status --json`](#status---json)の`memory`と同じ |
+| `memory.limit_gb` | 整数 | [`status --json`](#status---json)の`memory.limit_gb`と同じ |
+| `memory.used_gb` | 整数か`null` | [`status --json`](#status---json)の`memory.used_gb`と同じ |
+| `memory.first` | 文字列か`null` | [`status --json`](#status---json)の`memory.first`と同じ |
+| `memory.problem` | 文字列か`null` | [`status --json`](#status---json)の`memory.problem`と同じ |
 
 ### `status --json`
 
@@ -94,6 +99,11 @@ agent-dispatcher [--config <名前>] <コマンド>
 | `hold.recorded_at` | 文字列 | Claude Codeが伝えた時刻 |
 | `hold.recorded_by` | 文字列 | 記録したDispatcherの対象リポジトリ。`所有者/名前` |
 | `shared_problem` | 文字列か`null` | `usage`と`hold`の[共有の記録](service.md#dispatcherのファイル)を使えない理由、その場所、直し方。人が読むもの。直るまで、新しいタスクは始まらない |
+| `memory` | オブジェクト | このPCのすべてのDispatcherが分け合う[メモリ](configuration.md#共通の設定ファイル) |
+| `memory.limit_gb` | 整数 | 合計の上限(GiB) |
+| `memory.used_gb` | 整数か`null` | 今の作業中のタスクの合計(GiB)。分からなければ`null` |
+| `memory.first` | 文字列か`null` | メモリの空きを待っていて、このDispatcherより先に始まるDispatcherの対象リポジトリ。`所有者/名前` |
+| `memory.problem` | 文字列か`null` | 合計が分からず、新しいタスクが始まらない理由と直し方。人が読むもの |
 | `chat` | 一覧 | 最後の確認で`agent:chat`が付いていた、許可されたIssueの番号。新しくは始めない |
 | `tasks` | 一覧 | 記録のあるタスク。番号の順。`status <番号>`なら、その1つだけ |
 | `tasks[].number` | 整数 | Issueの番号 |

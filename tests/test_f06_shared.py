@@ -270,6 +270,28 @@ class RecordTest(TwoDispatchers):
         with contextlib.closing(sqlite3.connect(self.shared().path)) as db:
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
 
+    def test_f06_18_the_format_before(self) -> None:
+        self.tell(FIVE_HOURS, 42, self.reset)
+        self.stop(self.now)
+        path = self.shared().path
+        copy = path.with_name(f"{path.name}.format-1")
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            db.executescript("DROP TABLE memory; PRAGMA user_version = 1;")
+        before = path.read_bytes()
+        with self.on("other"):
+            self.assertEqual(json.loads(self.command("plan", "--json")[1])["stop"]["reason"], "認証エラー")
+        self.assertEqual(
+            (self.percents("other"), self.status("other")["hold"]["reason"]), ({FIVE_HOURS: 42}, "認証エラー")
+        )
+        self.assertEqual((path.read_bytes(), copy.exists()), (before, False))
+        self.tell(WEEK, 7, self.reset, name="other")
+        self.assertEqual(self.percents("target"), {FIVE_HOURS: 42, WEEK: 7})
+        self.assertEqual(self.status("target")["hold"]["reason"], "認証エラー")
+        for file, number in ((path, shared.FORMAT), (copy, 1)):
+            with contextlib.closing(sqlite3.connect(file)) as db:
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (number,))
+                self.assertGreaterEqual(db.execute("SELECT count(*) FROM latest").fetchone()[0], 2)
+
     def test_f06_17_the_time_and_the_repository_are_shown(self) -> None:
         early, late = self.now - 5 * HOUR, self.now - 3 * HOUR
         self.tell(FIVE_HOURS, 41, self.reset, early)

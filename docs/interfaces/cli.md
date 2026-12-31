@@ -74,6 +74,11 @@ A name such as `tasks[].number` means the field `number` of each entry of the li
 | `usage` | object | The same as `usage` of [`status --json`](#status---json) |
 | `stop` | object or `null` | The same as `hold` of [`status --json`](#status---json) |
 | `shared_problem` | text or `null` | The same as `shared_problem` of [`status --json`](#status---json) |
+| `memory` | object | The same as `memory` of [`status --json`](#status---json) |
+| `memory.limit_gb` | integer | The same as `memory.limit_gb` of [`status --json`](#status---json) |
+| `memory.used_gb` | integer or `null` | The same as `memory.used_gb` of [`status --json`](#status---json) |
+| `memory.first` | text or `null` | The same as `memory.first` of [`status --json`](#status---json) |
+| `memory.problem` | text or `null` | The same as `memory.problem` of [`status --json`](#status---json) |
 
 ### `status --json`
 
@@ -94,6 +99,11 @@ A name such as `tasks[].number` means the field `number` of each entry of the li
 | `hold.recorded_at` | text | When Claude Code told it |
 | `hold.recorded_by` | text | The target repository of the Dispatcher that recorded it, as `owner/name` |
 | `shared_problem` | text or `null` | Why the [shared record](service.md#files-of-the-dispatcher) of `usage` and `hold` is not usable, where it is, and how to repair it, for a person. Until then nothing new starts |
+| `memory` | object | The [memory](configuration.md#the-common-file) that all Dispatchers of this PC share |
+| `memory.limit_gb` | integer | The limit of the sum, in GiB |
+| `memory.used_gb` | integer or `null` | The sum of the tasks at work now, in GiB. `null` when it is not known |
+| `memory.first` | text or `null` | The target repository, as `owner/name`, whose Dispatcher waits for memory and starts before this one |
+| `memory.problem` | text or `null` | Why the sum is not known, so that nothing new starts, and how to repair it, for a person |
 | `chat` | list | Numbers of the approved issues that had the label `agent:chat` at the last check. Nothing new starts for them |
 | `tasks` | list | The tasks with a record, by number. With `status <number>` only that one |
 | `tasks[].number` | integer | Number of the issue |

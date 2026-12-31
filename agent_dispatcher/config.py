@@ -1,5 +1,6 @@
 """Read the configuration file and check every value before anything starts."""
 
+import os
 import re
 import tomllib
 from dataclasses import MISSING, dataclass, field, fields
@@ -9,6 +10,7 @@ from agent_dispatcher import guides
 
 CONFIG_DIR = Path("~/.config/agent-dispatcher")
 STATE_DIR = Path("~/.local/state/agent-dispatcher")
+COMMON = "common"  # the name of the file with what holds for all Dispatchers of the PC
 # A Worker never gets these, not even when the configuration names them.
 PRIVATE = (CONFIG_DIR, STATE_DIR, Path("~/.ssh"), Path("~/.claude"), Path("~/.config/gh"), Path("~/.gnupg"))
 
@@ -71,6 +73,8 @@ def setting(check, default=MISSING):
         return field(default_factory=lambda: dict(default), metadata={"check": check})
     if isinstance(default, Path):  # the home folder is looked up when the configuration is read
         return field(default_factory=default.expanduser, metadata={"check": check})
+    if callable(default):
+        return field(default_factory=default, metadata={"check": check})
     return field(default=default, metadata={"check": check})
 
 
@@ -143,6 +147,22 @@ class Config:
         return STATE_DIR.expanduser() / self.repository.replace("/", "--")
 
 
+def common_file() -> Path:
+    return CONFIG_DIR.expanduser() / f"{COMMON}.toml"
+
+
+def pc_memory() -> int:
+    """Return the memory of this PC in GiB, rounded down. Under WSL2 it is what the PC gives to WSL2."""
+    return max(1, os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2**30)
+
+
+@dataclass(frozen=True)
+class Common:
+    """What holds for all Dispatchers of the PC together."""
+
+    memory_gb: int = setting(number(1, 1024), pc_memory)
+
+
 def read_table(cls, table, where, problems):
     """Make a cls from a TOML table. Adds to problems instead of stopping at the first one."""
     if not isinstance(table, dict):
@@ -168,15 +188,22 @@ def read_table(cls, table, where, problems):
     return None if problems else cls(**values)
 
 
+def targets() -> list[Path]:
+    """Return the configuration files of the target repositories."""
+    return sorted(path for path in CONFIG_DIR.expanduser().glob("*.toml") if path.stem != COMMON)
+
+
 def find(name=None):
     """Return the configuration file for --config, or the only one there is."""
     folder = CONFIG_DIR.expanduser()
     if name:
         path = Path(name).expanduser() if "/" in name or name.endswith(".toml") else folder / f"{name}.toml"
+        if path.resolve() == common_file().resolve():
+            raise ConfigError(f"{path}: 共通の設定ファイルなので、対象リポジトリの設定として使えません")
         if not path.is_file():
             raise ConfigError(f"設定ファイルがありません: {path}")
         return path
-    found = sorted(folder.glob("*.toml"))
+    found = targets()
     if len(found) != 1:
         names = "、".join(path.stem for path in found)
         raise ConfigError(
@@ -193,21 +220,34 @@ def check_repository(name: str) -> None:
 
 
 def load(path):
+    return parse(_content(path), path)
+
+
+def load_common() -> Common:
+    """Return what holds for all Dispatchers of this PC. The file need not exist."""
+    path = common_file()
+    return _parse(Common, _content(path), path) if path.exists() else Common()
+
+
+def _content(path: Path) -> str:
     try:
-        content = Path(path).read_text(encoding="utf-8")
+        return Path(path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise ConfigError(f"{path}: 読めません: {error}") from None
-    return parse(content, path)
 
 
 def parse(content: str, path: Path) -> Config:
     """Check the text of a configuration. path is only for the messages."""
+    return _parse(Config, content, path)
+
+
+def _parse[T](cls: type[T], content: str, path: Path) -> T:
     try:
         table = tomllib.loads(content)
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{path}: 読めません: {error}") from None
     problems = []
-    config = read_table(Config, table, "", problems)
+    config = read_table(cls, table, "", problems)
     if problems:
         raise ConfigError("\n".join(f"{path}: {problem}" for problem in problems))
     return config

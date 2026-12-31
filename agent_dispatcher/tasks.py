@@ -121,6 +121,32 @@ def not_yet(issue: Issue, record: Record | None, config: Config, now: datetime) 
     return None
 
 
+@dataclass(frozen=True)
+class Room:
+    """The memory that all Dispatchers of this PC share, in GiB. With a problem nobody knows how much is in use."""
+
+    limit: int
+    used: int | None
+    first: str | None = None  # the target repository whose Dispatcher waits for memory and comes before this one
+    problem: str | None = None
+
+    def refuses(self, gb: int) -> str | None:
+        """Return why a task that needs gb has to wait. A task above the limit runs when it is the only one."""
+        if self.used is None:
+            return self.problem
+        if self.used and self.used + gb > self.limit:
+            return f"全体のメモリの上限({self.limit} GB、今の合計{self.used} GB)"
+        if self.first:
+            return f"全体のメモリの空きを、{self.first}が先に待っている"
+        return None
+
+    def places(self, gb: int) -> int:
+        """Return how many tasks that need gb each may start."""
+        if self.used is None or self.refuses(gb):
+            return 0
+        return max(1, (self.limit - self.used) // gb)
+
+
 def refusal(issue, record, snapshot, config, now):
     """Return why an approved issue does not start: a text, or a kind and a text when the developer must act. Or None."""
     if reason := not_yet(issue, record, config, now):
@@ -137,7 +163,7 @@ def refusal(issue, record, snapshot, config, now):
 def held_by_claude(known: Known, now: datetime, limits: Limits) -> str | None:
     """Return why the limits or the login of Claude let no task start."""
     if known.problem:
-        return "利用枠の共有の記録を使えない"
+        return "共有の記録を使えない"
     hold = known.hold
     if hold and (hold["until"] is None or now.timestamp() < hold["until"]):
         until = (
@@ -160,17 +186,14 @@ def places(
     paused: bool,
     now: datetime,
     limits: Limits,
+    room: Room | None = None,
 ) -> tuple[int, str]:
-    """Return how many tasks may start now, and why not more."""
+    """Return how many tasks may start now, and why not more. Without room, the memory of the PC does not count."""
     if paused:
         return 0, "一時停止中"
     if why := held_by_claude(known, now, limits):
         return 0, why
-    return min(
-        (
-            limits.workers - sum(record.active for record in records.values()),
-            f"同時に動くWorkerの上限({limits.workers})",
-        ),
+    counts = [
         (
             limits.starts_per_day - sum(now - at < DAY for at in start_times),
             f"24時間の起動回数の上限({limits.starts_per_day})",
@@ -179,14 +202,22 @@ def places(
             limits.waiting_for_review - sum(record.state is State.REVIEW for record in records.values()),
             f"レビュー待ちの上限({limits.waiting_for_review})",
         ),
-    )
+        (
+            limits.workers - sum(record.active for record in records.values()),
+            f"同時に動くWorkerの上限({limits.workers})",
+        ),
+    ]
+    if room:
+        full = f"全体のメモリの上限({room.limit} GB、今の合計{room.used} GB)"
+        counts.append((room.places(limits.memory_gb), room.refuses(limits.memory_gb) or full))
+    return min(counts, key=lambda count: count[0])  # the first one of equal counts
 
 
-def make_plan(snapshot, records, config, now, start_times=(), known=Known(), paused=False):
+def make_plan(snapshot, records, config, now, start_times=(), known=Known(), paused=False, room=None):
     approved = sorted((issue for issue in snapshot.issues if READY in issue.labels), key=lambda issue: issue.rank)
     answers = [(issue, refusal(issue, records.get(issue.number), snapshot, config, now)) for issue in approved]
     ready = [issue for issue, answer in answers if answer is None]
-    count, why = places(records, start_times, known, paused, now, config.limits)
+    count, why = places(records, start_times, known, paused, now, config.limits, room)
     count = max(count, 0)
     blocked = [(issue, *answer) for issue, answer in answers if isinstance(answer, tuple)]
     texts = {issue.number: f"{kind.state}: {text}" for issue, kind, text in blocked}

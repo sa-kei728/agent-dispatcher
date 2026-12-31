@@ -44,6 +44,7 @@ class CommandTest(unittest.TestCase):
         self.state = self.home / ".local/state/agent-dispatcher" / REPOSITORY.replace("/", "--")
         self.folder.mkdir(parents=True, mode=0o700)
         self.write_config(self.config)
+        self.write_config("memory_gb = 1024\n", "common")  # so that no test depends on the memory of the PC
         self.write_token("github-token", TOKEN)
 
     def write_config(self, text, name="target"):

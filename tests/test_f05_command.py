@@ -94,7 +94,8 @@ class PlanCommandTest(CommandTest):
             out,
             "次に始めるタスク\n  1. #1 題名1\n  2. #2 題名2\n"
             "空きを待つタスク(同時に動くWorkerの上限(2))\n  #3 題名3\n"
-            "始めないタスク\n  #4 だれかの依頼\n      許可者ではない人がagent:readyを付けた\n",
+            "始めないタスク\n  #4 だれかの依頼\n      許可者ではない人がagent:readyを付けた\n"
+            "  全体のメモリ: 0/1024 GB\n",
         )
         self.assertEqual(self.files(), before)
         self.store().start(1, "題名1", datetime.now(UTC), datetime.now(UTC))

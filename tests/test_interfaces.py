@@ -161,6 +161,9 @@ class InterfacesTest(CommandTest):
     # configuration.md
 
     def check_default(self, item: Field[Any], written: str) -> None:
+        if item.default_factory is configuration.pc_memory:
+            self.assertIn(written, ("Memory of the PC, rounded down", "PCのメモリの量(1 GiB未満は切り捨て)"))
+            return
         default = item.default if item.default_factory is MISSING else item.default_factory()
         if default is MISSING or default is None:
             self.assertIn(written, ("required", "必須") if default is MISSING else ("none", "なし"), item.name)
@@ -172,6 +175,7 @@ class InterfacesTest(CommandTest):
         groups = (
             ("General", "", configuration.Config), ("Limits", "limits.", configuration.Limits),
             ("Sandbox", "sandbox.", configuration.Sandbox), ("Verification commands", "verify[].", configuration.Verify),
+            ("The common file", "", configuration.Common),
         )  # fmt: skip
         for heading, start, cls in groups:
             known = {start + item.name: item for item in fields(cls) if "check" in item.metadata}
@@ -183,7 +187,8 @@ class InterfacesTest(CommandTest):
 
     def test_the_ranges_of_the_limits(self) -> None:
         checks = {f"limits.{item.name}": item.metadata["check"] for item in fields(configuration.Limits)}
-        for language, found in rows("configuration", "Limits"):
+        checks |= {item.name: item.metadata["check"] for item in fields(configuration.Common)}
+        for language, found in [*rows("configuration", "Limits"), *rows("configuration", "The common file")]:
             for name, row in found.items():
                 with self.subTest(name, language=language):
                     low, high = map(int, re.findall(r"\d+", row[0]))
